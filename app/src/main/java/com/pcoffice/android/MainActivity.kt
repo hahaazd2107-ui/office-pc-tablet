@@ -27,6 +27,7 @@ import kotlin.math.roundToInt
 class MainActivity : Activity() {
 
     private lateinit var webView: WebView
+    private var nativeBridge: NativeBridge? = null
     private var pendingExportBytes: ByteArray? = null
     private var pendingImageCallbackId: String? = null
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
@@ -110,7 +111,8 @@ class MainActivity : Activity() {
             }
         }
 
-        webView.addJavascriptInterface(NativeBridge(this, webView), "NativeOffice")
+        nativeBridge = NativeBridge(this, webView)
+        webView.addJavascriptInterface(nativeBridge!!, "NativeOffice")
         webView.loadUrl(APP_URL)
     }
 
@@ -316,6 +318,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        nativeBridge?.shutdown()
         if (::webView.isInitialized) {
             webView.destroy()
         }

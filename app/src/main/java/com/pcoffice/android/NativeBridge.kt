@@ -5,12 +5,14 @@ import android.content.Intent
 import android.graphics.Color
 import android.print.PrintAttributes
 import android.print.PrintManager
+import android.speech.tts.TextToSpeech
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import java.io.File
+import java.util.Locale
 
 class NativeBridge(
     private val activity: MainActivity,
@@ -18,6 +20,38 @@ class NativeBridge(
 ) {
     private val workspaceFile = File(activity.filesDir, "office_workspace_v2.json")
     private val workspaceTmp = File(activity.filesDir, "office_workspace_v2.json.tmp")
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+
+    private fun ensureTts(onReady: () -> Unit) {
+        if (tts != null && ttsReady) {
+            onReady()
+            return
+        }
+        tts = TextToSpeech(activity.applicationContext) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                val vi = Locale("vi", "VN")
+                val res = tts?.setLanguage(vi)
+                if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    tts?.setLanguage(Locale.getDefault())
+                }
+                ttsReady = true
+                onReady()
+            } else {
+                showToast("Thiết bị chưa bật bộ đọc giọng nói (TTS)")
+            }
+        }
+    }
+
+    fun shutdown() {
+        try {
+            tts?.stop()
+            tts?.shutdown()
+            tts = null
+            ttsReady = false
+        } catch (_: Exception) {
+        }
+    }
 
     @JavascriptInterface
     fun isNative(): Boolean = true
@@ -47,6 +81,35 @@ class NativeBridge(
                 true
             } catch (_: Exception) {
                 false
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun speakText(text: String, rate: Float) {
+        activity.runOnUiThread {
+            val clean = text.trim()
+            if (clean.isEmpty()) return@runOnUiThread
+            ensureTts {
+                try {
+                    tts?.setSpeechRate(rate.coerceIn(0.5f, 2.0f))
+                    val chunks = clean.chunked(3500)
+                    chunks.forEachIndexed { idx, part ->
+                        val mode = if (idx == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+                        tts?.speak(part, mode, null, "office_tts_$idx")
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun stopSpeaking() {
+        activity.runOnUiThread {
+            try {
+                tts?.stop()
+            } catch (_: Exception) {
             }
         }
     }
