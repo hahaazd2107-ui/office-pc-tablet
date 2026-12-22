@@ -1,0 +1,153 @@
+package com.pcoffice.android
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.print.PrintAttributes
+import android.print.PrintManager
+import android.util.Base64
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import android.widget.Toast
+import androidx.core.content.FileProvider
+import java.io.File
+
+class NativeBridge(
+    private val activity: MainActivity,
+    private val webView: WebView
+) {
+    private val workspaceFile = File(activity.filesDir, "office_workspace_v2.json")
+    private val workspaceTmp = File(activity.filesDir, "office_workspace_v2.json.tmp")
+
+    @JavascriptInterface
+    fun isNative(): Boolean = true
+
+    @JavascriptInterface
+    fun loadWorkspaceJson(): String {
+        return try {
+            if (workspaceFile.exists()) {
+                workspaceFile.readText(Charsets.UTF_8)
+            } else {
+                ""
+            }
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    @JavascriptInterface
+    fun saveWorkspaceJson(json: String): Boolean {
+        return synchronized(this) {
+            try {
+                workspaceTmp.writeText(json, Charsets.UTF_8)
+                if (!workspaceTmp.renameTo(workspaceFile)) {
+                    workspaceFile.writeText(json, Charsets.UTF_8)
+                    workspaceTmp.delete()
+                }
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun printDocument(title: String, landscape: Boolean) {
+        activity.runOnUiThread {
+            try {
+                val safeTitle = title.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "Office_Document" }
+                val printManager = activity.getSystemService(Context.PRINT_SERVICE) as? PrintManager
+                    ?: run {
+                        Toast.makeText(activity, "Không tìm thấy dịch vụ in trên thiết bị", Toast.LENGTH_SHORT).show()
+                        return@runOnUiThread
+                    }
+                val adapter = webView.createPrintDocumentAdapter(safeTitle)
+                val mediaSize = if (landscape) {
+                    PrintAttributes.MediaSize.ISO_A4.asLandscape()
+                } else {
+                    PrintAttributes.MediaSize.ISO_A4.asPortrait()
+                }
+                val attrs = PrintAttributes.Builder()
+                    .setMediaSize(mediaSize)
+                    .setResolution(PrintAttributes.Resolution("pdf", "PDF", 300, 300))
+                    .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                    .build()
+                printManager.print(safeTitle, adapter, attrs)
+            } catch (e: Exception) {
+                Toast.makeText(activity, "Lỗi xuất PDF / In: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun exportFileToDevice(fileName: String, mimeType: String, content: String, isBase64: Boolean) {
+        val bytes = try {
+            if (isBase64) Base64.decode(content, Base64.DEFAULT) else content.toByteArray(Charsets.UTF_8)
+        } catch (_: Exception) {
+            showToast("Không thể chuẩn bị dữ liệu tệp")
+            return
+        }
+        activity.runOnUiThread {
+            activity.launchExportDocument(fileName, mimeType, bytes)
+        }
+    }
+
+    @JavascriptInterface
+    fun importFileFromDevice() {
+        activity.runOnUiThread {
+            activity.launchImportDocument()
+        }
+    }
+
+    @JavascriptInterface
+    fun pickImageFromDevice(callbackId: String) {
+        activity.runOnUiThread {
+            activity.launchImagePicker(callbackId)
+        }
+    }
+
+    @JavascriptInterface
+    fun shareFile(fileName: String, mimeType: String, content: String) {
+        activity.runOnUiThread {
+            try {
+                val safeName = fileName.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "document.doc" }
+                val sharedDir = File(activity.cacheDir, "shared")
+                if (!sharedDir.exists()) sharedDir.mkdirs()
+                val outFile = File(sharedDir, safeName)
+                outFile.writeText(content, Charsets.UTF_8)
+
+                val uri = FileProvider.getUriForFile(
+                    activity,
+                    "com.pcoffice.android.fileprovider",
+                    outFile
+                )
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = mimeType.ifBlank { "application/octet-stream" }
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, safeName)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                activity.startActivity(Intent.createChooser(shareIntent, "Chia sẻ $safeName"))
+            } catch (e: Exception) {
+                Toast.makeText(activity, "Không thể chia sẻ tệp: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun showToast(msg: String) {
+        activity.runOnUiThread {
+            Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    @JavascriptInterface
+    fun setStatusBarColor(hex: String) {
+        activity.runOnUiThread {
+            try {
+                activity.window.statusBarColor = Color.parseColor(hex)
+            } catch (_: Exception) {
+            }
+        }
+    }
+}
