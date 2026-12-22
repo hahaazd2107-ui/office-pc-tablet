@@ -3,6 +3,8 @@ package com.pcoffice.android
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.print.PrintAttributes
 import android.print.PrintManager
 import android.speech.tts.TextToSpeech
@@ -11,8 +13,16 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import org.json.JSONObject
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
+import java.net.URL
+import java.net.UnknownHostException
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
 
 class NativeBridge(
     private val activity: MainActivity,
@@ -20,8 +30,16 @@ class NativeBridge(
 ) {
     private val workspaceFile = File(activity.filesDir, "office_workspace_v2.json")
     private val workspaceTmp = File(activity.filesDir, "office_workspace_v2.json.tmp")
+    private val aiConfigFile = File(activity.filesDir, "office_ai_config.json")
+    private val aiConfigTmp = File(activity.filesDir, "office_ai_config.json.tmp")
+
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+
+    private val httpExecutor = Executors.newCachedThreadPool()
+    private val activeConnections = ConcurrentHashMap<String, HttpURLConnection>()
+    private val activeFutures = ConcurrentHashMap<String, Future<*>>()
+    private val cancelledReqIds = ConcurrentHashMap.newKeySet<String>()
 
     private fun ensureTts(onReady: () -> Unit) {
         if (tts != null && ttsReady) {
@@ -45,6 +63,16 @@ class NativeBridge(
 
     fun shutdown() {
         try {
+            activeConnections.values.forEach { conn ->
+                try { conn.disconnect() } catch (_: Exception) {}
+            }
+            activeFutures.values.forEach { f -> f.cancel(true) }
+            activeConnections.clear()
+            activeFutures.clear()
+            httpExecutor.shutdownNow()
+        } catch (_: Exception) {
+        }
+        try {
             tts?.stop()
             tts?.shutdown()
             tts = null
@@ -59,11 +87,7 @@ class NativeBridge(
     @JavascriptInterface
     fun loadWorkspaceJson(): String {
         return try {
-            if (workspaceFile.exists()) {
-                workspaceFile.readText(Charsets.UTF_8)
-            } else {
-                ""
-            }
+            if (workspaceFile.exists()) workspaceFile.readText(Charsets.UTF_8) else ""
         } catch (_: Exception) {
             ""
         }
@@ -81,6 +105,155 @@ class NativeBridge(
                 true
             } catch (_: Exception) {
                 false
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun loadAiConfigJson(): String {
+        return try {
+            if (aiConfigFile.exists()) aiConfigFile.readText(Charsets.UTF_8) else ""
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    @JavascriptInterface
+    fun saveAiConfigJson(json: String): Boolean {
+        return synchronized(aiConfigFile) {
+            try {
+                aiConfigTmp.writeText(json, Charsets.UTF_8)
+                if (!aiConfigTmp.renameTo(aiConfigFile)) {
+                    aiConfigFile.writeText(json, Charsets.UTF_8)
+                    aiConfigTmp.delete()
+                }
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun isNetworkOnline(): Boolean {
+        return try {
+            val cm = activity.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return true
+            val net = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(net) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    @JavascriptInterface
+    fun httpRequestAsync(
+        reqId: String,
+        urlString: String,
+        method: String,
+        headersJson: String,
+        body: String
+    ) {
+        cancelledReqIds.remove(reqId)
+        val future = httpExecutor.submit {
+            var conn: HttpURLConnection? = null
+            try {
+                if (!isNetworkOnline()) {
+                    deliverHttpResult(reqId, 0, "", "NETWORK_OFFLINE", "")
+                    return@submit
+                }
+                val url = URL(urlString)
+                conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = method.uppercase(Locale.US)
+                    connectTimeout = 15000
+                    readTimeout = 60000
+                    useCaches = false
+                    doInput = true
+                }
+                activeConnections[reqId] = conn
+
+                if (headersJson.isNotBlank()) {
+                    val hdrObj = JSONObject(headersJson)
+                    val keys = hdrObj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        conn.setRequestProperty(k, hdrObj.optString(k, ""))
+                    }
+                }
+
+                if (method.equals("POST", ignoreCase = true) || method.equals("PUT", ignoreCase = true)) {
+                    conn.doOutput = true
+                    val bytes = body.toByteArray(Charsets.UTF_8)
+                    conn.setFixedLengthStreamingMode(bytes.size)
+                    conn.outputStream.use { out ->
+                        out.write(bytes)
+                        out.flush()
+                    }
+                }
+
+                if (cancelledReqIds.contains(reqId)) {
+                    deliverHttpResult(reqId, 0, "", "ABORTED", "")
+                    return@submit
+                }
+
+                val status = conn.responseCode
+                val retryAfter = conn.getHeaderField("Retry-After") ?: ""
+                val stream = if (status in 200..299) conn.inputStream else conn.errorStream
+                val respText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+
+                if (cancelledReqIds.contains(reqId)) {
+                    deliverHttpResult(reqId, 0, "", "ABORTED", "")
+                } else {
+                    deliverHttpResult(reqId, status, respText, "", retryAfter)
+                }
+            } catch (e: Exception) {
+                val errCode = when {
+                    cancelledReqIds.contains(reqId) || Thread.currentThread().isInterrupted -> "ABORTED"
+                    e is UnknownHostException -> "NETWORK_OFFLINE"
+                    e is SocketTimeoutException -> "NETWORK_TIMEOUT"
+                    else -> e.message ?: "NETWORK_ERROR"
+                }
+                deliverHttpResult(reqId, 0, "", errCode, "")
+            } finally {
+                activeConnections.remove(reqId)
+                activeFutures.remove(reqId)
+                cancelledReqIds.remove(reqId)
+                try { conn?.disconnect() } catch (_: Exception) {}
+            }
+        }
+        activeFutures[reqId] = future
+    }
+
+    @JavascriptInterface
+    fun cancelHttpRequest(reqId: String) {
+        cancelledReqIds.add(reqId)
+        try {
+            activeConnections.remove(reqId)?.let { conn ->
+                Thread {
+                    try { conn.disconnect() } catch (_: Exception) {}
+                }.start()
+            }
+            activeFutures.remove(reqId)?.cancel(true)
+        } catch (_: Exception) {
+        }
+        deliverHttpResult(reqId, 0, "", "ABORTED", "")
+    }
+
+    private fun deliverHttpResult(
+        reqId: String,
+        status: Int,
+        body: String,
+        error: String,
+        retryAfter: String
+    ) {
+        val js = "window.__onNativeHttpResponse && window.__onNativeHttpResponse(" +
+            "${JSONObject.quote(reqId)}, $status, ${JSONObject.quote(body)}, " +
+            "${JSONObject.quote(error)}, ${JSONObject.quote(retryAfter)})"
+        activity.runOnUiThread {
+            try {
+                webView.evaluateJavascript(js, null)
+            } catch (_: Exception) {
             }
         }
     }
@@ -107,10 +280,7 @@ class NativeBridge(
     @JavascriptInterface
     fun stopSpeaking() {
         activity.runOnUiThread {
-            try {
-                tts?.stop()
-            } catch (_: Exception) {
-            }
+            try { tts?.stop() } catch (_: Exception) {}
         }
     }
 

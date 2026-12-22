@@ -98,7 +98,16 @@
     border: '<rect x="3" y="3" width="18" height="18" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="6.5" y="6.5" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.2"/>',
     gridLines: '<path d="M3 8h18M3 16h18M8 3v18M16 3v18" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 2"/>',
     timer: '<circle cx="12" cy="13" r="7.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 9v4l2.5 1.5M9 3h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
-    flipH: '<path d="M12 4v16M4 8l5 4-5 4V8zM20 8l-5 4 5 4V8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'
+    flipH: '<path d="M12 4v16M4 8l5 4-5 4V8zM20 8l-5 4 5 4V8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
+    split: '<rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4v16" stroke="currentColor" stroke-width="1.8"/>',
+    swap: '<path d="M7 7h11m0 0-3-3m3 3-3 3M17 17H6m0 0 3-3m-3 3 3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    ai: '<path d="M12 2.5 14.2 8.3 20 10.5l-5.8 2.2L12 18.5 9.8 12.7 4 10.5l5.8-2.2L12 2.5z" fill="currentColor" opacity="0.22"/><path d="M12 2.5 14.2 8.3 20 10.5l-5.8 2.2L12 18.5 9.8 12.7 4 10.5l5.8-2.2L12 2.5zM19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
+    key: '<circle cx="8" cy="15" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m11 12 9-9m-3 3 2.5 2.5M14.5 8.5 17 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+    stylus: '<path d="m16.5 3.5 4 4L8 20l-4.5 1 1-4.5L16.5 3.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m14 6 4 4" stroke="currentColor" stroke-width="1.6"/>',
+    typewriter: '<rect x="3" y="10" width="18" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7 10V5h10v5M7 14h2m2 0h2m2 0h2M8 17.5h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+    latex: '<text x="2.5" y="17.5" font-size="13.5" font-weight="700" font-family="Georgia, serif" fill="currentColor">∑x²</text>',
+    cmd: '<rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m7 9 3 3-3 3m5 0h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    check: '<path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
   };
 
   window.icon = function (name, size = 18) {

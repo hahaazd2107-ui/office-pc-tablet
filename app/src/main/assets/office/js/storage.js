@@ -84,7 +84,9 @@
       pageColor: opts.pageColor || '#FFFFFF',
       pageBorder: opts.pageBorder || 'none', // none | single | double | art
       watermark: opts.watermark || '',
-      comments: opts.comments || []
+      comments: opts.comments || [],
+      inkStrokes: opts.inkStrokes || [],
+      inkVisible: opts.inkVisible !== false
     };
   }
 
@@ -108,7 +110,8 @@
       id: uid('sl'),
       bg: '#FFFFFF', bgGrad: '', bgImage: '',
       transition: 'fade', duration: 500, hidden: false,
-      notes: '', elements: []
+      notes: '', elements: [],
+      inkStrokes: [], inkVisible: true
     }, overrides);
   }
 
@@ -508,8 +511,48 @@
         { id: 'ppt_q4', title: 'Báo cáo kết quả kinh doanh Quý IV', type: 'ppt', folderId: f2.id, tag: 'done', starred: false, isTrashed: false, pin: '', versions: [], createdAt: now - 3600000 * 60, updatedAt: now - 3600000 * 15, pptData: PPT_TEMPLATES[3].create() }
       ],
       openTabs: [],
-      activeTab: 'hub'
+      activeTab: 'hub',
+      splitView: { enabled: false, rightTabId: null, activePane: 'left', ratio: 50 }
     };
+  }
+
+  function summarizeFileMetrics(file) {
+    if (!file) return '';
+    if (file.type === 'word') {
+      const txt = stripTags((file.wordData && file.wordData.html) || '');
+      const words = txt ? txt.split(/\s+/).filter(Boolean).length : 0;
+      return `${words} từ`;
+    }
+    const cnt = (file.pptData && Array.isArray(file.pptData.slides)) ? file.pptData.slides.length : 0;
+    return `${cnt} slide`;
+  }
+
+  function recordAutoVersion(file, customLabel = '', force = false) {
+    if (!file) return false;
+    if (!Array.isArray(file.versions)) file.versions = [];
+    const now = Date.now();
+    const latest = file.versions[0];
+    // Throttle automatic checkpoints to 90s unless forced (e.g. before AI replace)
+    if (!force && latest && latest.auto && (now - (latest.savedAt || 0) < 90000)) {
+      return false;
+    }
+    const payload = file.type === 'word' ? file.wordData : file.pptData;
+    const snapStr = JSON.stringify(payload);
+    if (latest && JSON.stringify(latest.snapshot) === snapStr) return false;
+
+    const d = new Date(now);
+    const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    const metric = summarizeFileMetrics(file);
+    file.versions.unshift({
+      id: uid('ver'),
+      label: customLabel || `Mốc tự động ${hhmm}`,
+      summary: metric,
+      auto: !customLabel,
+      savedAt: now,
+      snapshot: JSON.parse(snapStr)
+    });
+    if (file.versions.length > 25) file.versions.length = 25;
+    return true;
   }
 
   function loadWorkspace() {
@@ -524,9 +567,23 @@
           parsed.openTabs = Array.isArray(parsed.openTabs) ? parsed.openTabs : [];
           parsed.activeTab = parsed.activeTab || 'hub';
           parsed.uiTheme = parsed.uiTheme || 'colorful';
+          parsed.splitView = Object.assign(
+            { enabled: false, rightTabId: null, activePane: 'left', ratio: 50 },
+            parsed.splitView || {}
+          );
           parsed.files.forEach((f) => {
             if (!Array.isArray(f.versions)) f.versions = [];
-            if (f.type === 'word' && f.wordData && !Array.isArray(f.wordData.comments)) f.wordData.comments = [];
+            if (f.type === 'word' && f.wordData) {
+              if (!Array.isArray(f.wordData.comments)) f.wordData.comments = [];
+              if (!Array.isArray(f.wordData.inkStrokes)) f.wordData.inkStrokes = [];
+              if (f.wordData.inkVisible == null) f.wordData.inkVisible = true;
+            }
+            if (f.type === 'ppt' && f.pptData && Array.isArray(f.pptData.slides)) {
+              f.pptData.slides.forEach((sl) => {
+                if (!Array.isArray(sl.inkStrokes)) sl.inkStrokes = [];
+                if (sl.inkVisible == null) sl.inkVisible = true;
+              });
+            }
           });
           return parsed;
         }
@@ -633,6 +690,7 @@ ${wd.footer ? `<div style="font-size:10pt;color:#666;border-top:1px solid #ddd;m
     hasNative, uid, escHtml, stripTags, formatDate, formatBytes, estimateFileSize,
     FILE_TAGS, UI_THEMES, PPT_THEMES, WORD_TEMPLATES, PPT_TEMPLATES,
     defaultWordData, makeEl, makeSlide, loadWorkspace, saveWorkspace,
+    summarizeFileMetrics, recordAutoVersion,
     buildWordDocFile, buildWordHtmlFile: buildWordDocFile, buildWordTxtFile, buildPptHtmlFile,
     exportFile, shareFile, pickImage, importFromDevice
   };

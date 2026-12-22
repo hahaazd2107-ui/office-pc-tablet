@@ -32,25 +32,30 @@
     { key: 'bounceIn', label: 'Nảy nhẹ' }
   ];
 
-  const state = {
-    activeTab: 'home', // home | insert | design | transitions | animations | show
-    ribbonCollapsed: false,
-    showInspector: true,
-    showGrid: false,
-    notesCollapsed: false,
-    sorterMode: false,
-    slideIdx: 0,
-    selectedElId: null,
-    editingElId: null,
-    zoom: 100,
-    docId: null,
-    undoStack: [],
-    redoStack: [],
-    lastJson: '',
-    presenterTimerSec: 0,
-    presenterRunning: false,
-    presenterInterval: null
-  };
+  const Ink = () => window.OfficeInk;
+  const AI = () => window.GeminiService;
+  const states = {};
+  const mounts = {};
+  function newState() {
+    return {
+      activeTab: 'home', ribbonCollapsed: false, showInspector: true, showGrid: false,
+      notesCollapsed: false, sorterMode: false, slideIdx: 0, selectedElId: null, editingElId: null,
+      zoom: 100, docId: null, undoStack: [], redoStack: [], lastJson: '',
+      presenterTimerSec: 0, presenterRunning: false, presenterInterval: null,
+      inkHandle: null
+    };
+  }
+  let state = newState();
+  function use(file, mountEl) {
+    if (!file) return state;
+    state = states[file.id] || (states[file.id] = newState());
+    if (mountEl) mounts[file.id] = mountEl;
+    return state;
+  }
+  function mountOf(file) {
+    const m = mounts[file.id];
+    return m && m.isConnected ? m : document;
+  }
 
   let showOverlayEl = null;
   let presenterOverlayEl = null;
@@ -82,6 +87,7 @@
   }
 
   function commitChange(file) {
+    use(file);
     const snap = JSON.stringify(file.pptData);
     if (snap !== state.lastJson) {
       state.undoStack.push(snap);
@@ -89,10 +95,11 @@
       state.redoStack = []; state.lastJson = snap;
     }
     file.updatedAt = Date.now();
-    A().scheduleSave();
+    A().scheduleSave(file);
   }
 
   function undo(file) {
+    use(file);
     if (state.undoStack.length <= 1) return;
     state.redoStack.push(state.undoStack.pop());
     const prev = state.undoStack[state.undoStack.length - 1];
@@ -101,6 +108,7 @@
   }
 
   function redo(file) {
+    use(file);
     if (!state.redoStack.length) return;
     const next = state.redoStack.pop();
     state.undoStack.push(next);
@@ -427,7 +435,10 @@
           <button class="rbtn-lg" data-p-act="playAll" style="color:var(--ppt-orange);">${window.icon('play', 21)}<span>Trình chiếu</span></button>
           <button class="rbtn-lg ${state.showInspector ? 'active' : ''}" data-p-act="toggleInsp">${window.icon('panelRight', 20)}<span>Thuộc tính</span></button>
           <button class="rbtn-lg" data-p-act="focusMode">${window.icon('focus', 20)}<span>Tập trung</span></button>
-        </div><div class="ribbon-group-label">Xem &amp; Chạy</div></div>`;
+        </div><div class="ribbon-group-label">Xem &amp; Chạy</div></div>
+        <div class="ribbon-group"><div class="ribbon-group-content">
+          <button class="rbtn-lg" data-p-act="aiOutline" style="color:#7C3AED;">${window.icon('ai', 21)}<span>AI Tạo dàn ý<br>Slide</span></button>
+        </div><div class="ribbon-group-label">Gemini AI</div></div>`;
     } else if (state.activeTab === 'insert') {
       body = `
         <div class="ribbon-group"><div class="ribbon-group-content">
@@ -444,6 +455,7 @@
           <button class="rbtn-lg" data-p-act="drawPad">${window.icon('pen', 20)}<span>Vẽ tay<br>S-Pen</span></button>
           <button class="rbtn-lg" data-p-act="addQr">${window.icon('qr', 20)}<span>Mã QR<br>Offline</span></button>
           <button class="rbtn-lg" data-p-act="addSlideNum">${window.icon('header', 20)}<span>Số trang</span></button>
+          <button class="rbtn-lg" data-p-act="aiOutline" style="color:#7C3AED;">${window.icon('ai', 20)}<span>AI Dàn ý<br>Slide</span></button>
         </div><div class="ribbon-group-label">Công cụ Tablet</div></div>`;
     } else if (state.activeTab === 'design') {
       body = `
@@ -601,16 +613,21 @@
     </aside>`;
   }
 
-  function render(container, file) {
+  function render(container, file, opts = {}) {
+    const st = use(file, container);
+    if (st.inkHandle && st.inkHandle.destroy) { st.inkHandle.destroy(); st.inkHandle = null; }
     ensureHistory(file);
+    if (opts.ribbonHost) mountRibbon(opts.ribbonHost, container, file);
     const pd = file.pptData;
     const dims = getDims(file);
     const sl = currentSlide(file);
-    const statusLeft = document.getElementById('status-stats-left');
-    if (statusLeft) statusLeft.innerHTML = `<span>Slide ${state.slideIdx + 1} / ${pd.slides.length}</span><span>•</span><span>${pd.aspect || '16:9'}</span>`;
+    if (!pd.slides.length) pd.slides.push(S().makeSlide());
+    container.dataset.pptPane = '1';
+    container.dataset.fileId = file.id;
+    updateStatsBar(file);
 
     if (state.sorterMode) {
-      container.innerHTML = `${renderRibbon(file)}<div class="ppt-shell"><div class="ppt-sorter-view">
+      container.innerHTML = `<div class="ppt-shell"><div class="ppt-sorter-view">
         ${pd.slides.map((s, i) => `<div class="sorter-card ${i === state.slideIdx ? 'active' : ''}" data-sorter-idx="${i}">
           <div style="overflow:hidden;border-radius:4px;">${renderMiniSlide(s, dims, 210)}</div>
           <div class="sorter-card-foot"><span>Slide ${i + 1}${s.hidden ? ' (Ẩn)' : ''}</span><span style="font-size:10.5px;color:var(--text-muted);">${s.transition || 'none'}</span></div>
@@ -620,8 +637,8 @@
       return;
     }
 
+    const inkOn = Ink() && Ink().toolConfig.enabled;
     container.innerHTML = `
-      ${renderRibbon(file)}
       <div class="ppt-shell">
         <aside class="ppt-thumbs-pane">
           <div class="pane-header"><span>Slides (${pd.slides.length})</span><button class="icon-act" style="width:24px;height:24px;" data-p-act="newSlide" title="Thêm Slide">${window.icon('plus', 15)}</button></div>
@@ -633,29 +650,91 @@
           </div>
         </aside>
         <section class="ppt-center">
-          <div class="ppt-stage-scroller" id="ppt-stage-scroller">
-            <div class="ppt-slide-host" id="ppt-slide-host">
-              <div class="ppt-slide-canvas ${state.showGrid ? 'show-grid' : ''}" id="ppt-slide-canvas"
+          ${inkOn ? Ink().renderInkToolbarHtml({ visible: sl.inkVisible !== false, strokeCount: (sl.inkStrokes || []).length, onPrefix: file.id }) : ''}
+          <div class="ppt-stage-scroller">
+            <div class="ppt-slide-host">
+              <div class="ppt-slide-canvas ${state.showGrid ? 'show-grid' : ''}"
                    style="width:${dims.w}px;height:${dims.h}px;background:${slideBgStyle(sl)};--tr-dur:${sl.duration || 500}ms;">
                 ${sl.elements.map((el) => renderElementHtml(el, true, el.id === state.selectedElId, el.id === state.editingElId, false, 0)).join('')}
               </div>
             </div>
           </div>
           <div class="ppt-notes-bar ${state.notesCollapsed ? 'collapsed' : ''}">
-            <div class="ppt-notes-head" id="p-notes-toggle"><span>Ghi chú diễn giả (Speaker Notes)</span><span>${state.notesCollapsed ? '▲ Mở' : '▼ Thu'}</span></div>
-            ${state.notesCollapsed ? '' : `<textarea id="p-notes-area" placeholder="Nhập ghi chú gợi ý cho người thuyết trình...">${S().escHtml(sl.notes || '')}</textarea>`}
+            <div class="ppt-notes-head"><span>Ghi chú diễn giả (Speaker Notes)</span><span>${state.notesCollapsed ? '▲ Mở' : '▼ Thu'}</span></div>
+            ${state.notesCollapsed ? '' : `<textarea placeholder="Nhập ghi chú gợi ý cho người thuyết trình...">${S().escHtml(sl.notes || '')}</textarea>`}
           </div>
         </section>
         ${renderInspector(file)}
       </div>`;
     bindEvents(container, file, dims);
-    requestAnimationFrame(() => fitStage(file));
+    attachSlideInk(container, file, dims);
+    requestAnimationFrame(() => fitStage(file, container));
   }
 
-  function fitStage(file) {
-    const scroller = document.getElementById('ppt-stage-scroller');
-    const host = document.getElementById('ppt-slide-host');
-    const canvas = document.getElementById('ppt-slide-canvas');
+  function attachSlideInk(container, file, dims) {
+    if (!Ink()) return;
+    const st = use(file, container);
+    const sl = currentSlide(file);
+    if (!Array.isArray(sl.inkStrokes)) sl.inkStrokes = [];
+    const host = container.querySelector('.ppt-slide-host');
+    if (!host) return;
+    const syncInkBar = (next) => {
+      const visLbl = container.querySelector('[data-ink-vis]');
+      if (visLbl && visLbl.parentElement) {
+        visLbl.parentElement.lastChild.textContent = ` Hiện lớp (${next.length})`;
+      }
+      const uBtn = container.querySelector('[data-ink-undo]');
+      const cBtn = container.querySelector('[data-ink-clear]');
+      if (uBtn) uBtn.disabled = !next.length;
+      if (cBtn) cBtn.disabled = !next.length;
+    };
+    Ink().bindInkToolbar(container, {
+      getStrokes: () => sl.inkStrokes || [],
+      setStrokes: (next) => { sl.inkStrokes = next; commitChange(file); syncInkBar(next); },
+      isVisible: () => sl.inkVisible !== false,
+      setVisible: (v) => { sl.inkVisible = v; commitChange(file); },
+      onRefresh: () => A().render()
+    });
+    st.inkHandle = Ink().attachSurface({
+      hostEl: host, scrollerEl: container.querySelector('.ppt-stage-scroller'),
+      logicalW: dims.w, logicalH: dims.h,
+      getStrokes: () => sl.inkStrokes || [],
+      setStrokes: (next) => {
+        sl.inkStrokes = next;
+        commitChange(file);
+        syncInkBar(next);
+      },
+      isVisible: () => sl.inkVisible !== false,
+      getZoom: () => st.zoom,
+      onSetZoom: (z) => {
+        st.zoom = Math.max(50, Math.min(200, z));
+        fitStage(file, container);
+        A().renderStatusbar(file);
+      }
+    });
+  }
+
+  function updateStatsBar(file) {
+    use(file);
+    const el = document.getElementById('status-stats-left');
+    if (!el || !file.pptData) return;
+    el.innerHTML = `<span>Slide ${state.slideIdx + 1} / ${file.pptData.slides.length}</span><span>•</span><span>${file.pptData.aspect || '16:9'}</span>`;
+  }
+
+  function mountRibbon(host, mountEl, file) {
+    if (!host || !file) return;
+    use(file, mountEl);
+    host.innerHTML = renderRibbon(file);
+    host.querySelectorAll('.ribbon-body button').forEach((b) => { b.onpointerdown = (e) => e.preventDefault(); });
+    bindEvents(host, file, getDims(file));
+  }
+
+  function fitStage(file, paneEl) {
+    use(file);
+    const root = paneEl || mountOf(file);
+    const scroller = root.querySelector('.ppt-stage-scroller');
+    const host = root.querySelector('.ppt-slide-host');
+    const canvas = root.querySelector('.ppt-slide-canvas');
     if (!scroller || !host || !canvas) return;
     const dims = getDims(file);
     const availW = Math.max(180, scroller.clientWidth - 40);
@@ -668,8 +747,85 @@
     canvas.dataset.scale = String(scale);
   }
 
+  /* ==================== SMART MAGNETIC ALIGNMENT GUIDES (v4.0) ==================== */
+  const SNAP = 7;
+  function computeSnap(el, nx, ny, others, dims) {
+    const xs = [0, dims.w / 2, dims.w], ys = [0, dims.h / 2, dims.h];
+    others.forEach((o) => { xs.push(o.x, o.x + o.w / 2, o.x + o.w); ys.push(o.y, o.y + o.h / 2, o.y + o.h); });
+    const best = (pos, size, targets) => {
+      let res = null;
+      [0, size / 2, size].forEach((off) => {
+        targets.forEach((t) => {
+          const d = t - (pos + off);
+          if (Math.abs(d) <= SNAP && (!res || Math.abs(d) < Math.abs(res.d))) res = { d, line: t };
+        });
+      });
+      return res;
+    };
+    const guides = { v: [], h: [], space: [] };
+    const bx = best(nx, el.w, xs); if (bx) { nx += bx.d; guides.v.push(bx.line); }
+    const by = best(ny, el.h, ys); if (by) { ny += by.d; guides.h.push(by.line); }
+
+    // equal spacing (horizontal): the dragged element sits between two neighbours
+    const overlapY = (o) => o.y < ny + el.h && o.y + o.h > ny;
+    const row = others.filter(overlapY).sort((a, b) => a.x - b.x);
+    const left = row.filter((o) => o.x + o.w <= nx + 1).pop();
+    const right = row.find((o) => o.x >= nx + el.w - 1);
+    if (left && right) {
+      const total = right.x - (left.x + left.w) - el.w;
+      if (total > 0) {
+        const gap = total / 2, tx = left.x + left.w + gap;
+        if (Math.abs(tx - nx) <= SNAP) {
+          nx = tx; guides.v = [];
+          const cy = ny + el.h / 2;
+          guides.space.push({ x1: left.x + left.w, x2: nx, y: cy, val: Math.round(gap) }, { x1: nx + el.w, x2: right.x, y: cy, val: Math.round(gap) });
+        }
+      }
+    } else if (left && row.length >= 2) {
+      const prev = row.filter((o) => o.x + o.w <= left.x + 1).pop();
+      if (prev) {
+        const g = left.x - (prev.x + prev.w), tx = left.x + left.w + g;
+        if (g > 0 && Math.abs(tx - nx) <= SNAP) {
+          nx = tx; guides.v = [];
+          const cy = ny + el.h / 2;
+          guides.space.push({ x1: prev.x + prev.w, x2: left.x, y: cy, val: Math.round(g) }, { x1: left.x + left.w, x2: nx, y: cy, val: Math.round(g) });
+        }
+      }
+    }
+    // equal spacing (vertical)
+    const overlapX = (o) => o.x < nx + el.w && o.x + o.w > nx;
+    const col = others.filter(overlapX).sort((a, b) => a.y - b.y);
+    const up = col.filter((o) => o.y + o.h <= ny + 1).pop();
+    const down = col.find((o) => o.y >= ny + el.h - 1);
+    if (up && down) {
+      const total = down.y - (up.y + up.h) - el.h;
+      if (total > 0) {
+        const gap = total / 2, ty = up.y + up.h + gap;
+        if (Math.abs(ty - ny) <= SNAP) {
+          ny = ty; guides.h = [];
+          const cx = nx + el.w / 2;
+          guides.space.push({ y1: up.y + up.h, y2: ny, x: cx, val: Math.round(gap) }, { y1: ny + el.h, y2: down.y, x: cx, val: Math.round(gap) });
+        }
+      }
+    }
+    return { x: nx, y: ny, guides };
+  }
+
+  function drawGuides(canvas, g) {
+    canvas.querySelectorAll('.smart-guide-v,.smart-guide-h,.smart-space-line').forEach((n) => n.remove());
+    const add = (html) => canvas.insertAdjacentHTML('beforeend', html);
+    g.v.forEach((x) => add(`<div class="smart-guide-v" style="left:${x}px"></div>`));
+    g.h.forEach((y) => add(`<div class="smart-guide-h" style="top:${y}px"></div>`));
+    g.space.forEach((sp) => {
+      if (sp.x1 != null) add(`<div class="smart-space-line" style="left:${sp.x1}px;top:${sp.y - 1}px;width:${Math.max(1, sp.x2 - sp.x1)}px;height:2px;background:#EC4899;"><span class="smart-space-pill">${sp.val}</span></div>`);
+      else add(`<div class="smart-space-line" style="top:${sp.y1}px;left:${sp.x - 1}px;height:${Math.max(1, sp.y2 - sp.y1)}px;width:2px;background:#EC4899;"><span class="smart-space-pill">${sp.val}</span></div>`);
+    });
+  }
+
   function attachCanvasPointer(canvas, file, dims) {
     canvas.onpointerdown = (e) => {
+      use(file);
+      if (e.pointerType === 'pen' && Ink() && Ink().toolConfig.enabled) return;
       if (state.editingElId && e.target.closest(`[data-el-id="${state.editingElId}"]`)) return;
       const handle = e.target.closest('[data-h]');
       const elNode = e.target.closest('[data-el-id]');
@@ -691,22 +847,23 @@
       const rect = canvas.getBoundingClientRect();
       const cx = rect.left + (orig.x + orig.w / 2) * scale;
       const cy = rect.top + (orig.y + orig.h / 2) * scale;
-      const guideV = document.createElement('div'); guideV.className = 'snap-guide-v'; guideV.style.display = 'none';
-      const guideH = document.createElement('div'); guideH.className = 'snap-guide-h'; guideH.style.display = 'none';
-      canvas.appendChild(guideV); canvas.appendChild(guideH);
+      const others = currentSlide(file).elements.filter((x) => x.id !== id && !x.hidden);
 
       let moved = false;
       const onMove = (ev) => {
+        use(file);
         const dx = (ev.clientX - startX) / scale;
         const dy = (ev.clientY - startY) / scale;
         if (Math.abs(dx) > 1 || Math.abs(dy) > 1) moved = true;
-        guideV.style.display = 'none'; guideH.style.display = 'none';
 
         if (mode === 'move') {
           let nx = orig.x + dx, ny = orig.y + dy;
           if (state.showGrid) { nx = Math.round(nx / 20) * 20; ny = Math.round(ny / 20) * 20; }
-          if (Math.abs(nx + orig.w / 2 - dims.w / 2) < 9) { nx = dims.w / 2 - orig.w / 2; guideV.style.left = (dims.w / 2) + 'px'; guideV.style.display = 'block'; }
-          if (Math.abs(ny + orig.h / 2 - dims.h / 2) < 9) { ny = dims.h / 2 - orig.h / 2; guideH.style.top = (dims.h / 2) + 'px'; guideH.style.display = 'block'; }
+          if (ev.altKey) { drawGuides(canvas, { v: [], h: [], space: [] }); }
+          else {
+            const sn = computeSnap({ w: orig.w, h: orig.h }, nx, ny, others, dims);
+            nx = sn.x; ny = sn.y; drawGuides(canvas, sn.guides);
+          }
           el.x = nx; el.y = ny;
         } else if (mode === 'rot') {
           el.rotation = Math.round(Math.atan2(ev.clientY - cy, ev.clientX - cx) * (180 / Math.PI) + 90);
@@ -723,9 +880,10 @@
         elNode.style.transform = `rotate(${el.rotation || 0}deg)${el.flipX ? ' scaleX(-1)' : ''}`;
       };
       const onUp = () => {
+        use(file);
         document.removeEventListener('pointermove', onMove);
         document.removeEventListener('pointerup', onUp);
-        guideV.remove(); guideH.remove();
+        drawGuides(canvas, { v: [], h: [], space: [] });
         if (moved) { commitChange(file); A().render(); }
       };
       document.addEventListener('pointermove', onMove);
@@ -733,6 +891,7 @@
     };
 
     canvas.ondblclick = (e) => {
+      use(file);
       const elNode = e.target.closest('[data-el-id]');
       if (!elNode) return;
       const el = currentSlide(file).elements.find((x) => x.id === elNode.dataset.elId);
@@ -741,7 +900,8 @@
       if (el.type === 'text' || el.type === 'table') {
         state.selectedElId = el.id; state.editingElId = el.id; A().render();
         setTimeout(() => {
-          const target = document.querySelector(`[data-el-text="${el.id}"]`) || document.querySelector(`[data-tbl-cell^="${el.id}:0:0"]`);
+          const root = mountOf(file);
+          const target = root.querySelector(`[data-el-text="${el.id}"]`) || root.querySelector(`[data-tbl-cell^="${el.id}:0:0"]`);
           if (target) target.focus();
         }, 30);
       }
@@ -750,6 +910,7 @@
 
   /* ==================== FULLSCREEN SLIDE SHOW (v3.0) ==================== */
   function startSlideShow(file, startIdx = 0) {
+    use(file);
     exitOverlays();
     const pd = file.pptData;
     const visibleIndices = pd.slides.map((s, i) => s.hidden ? -1 : i).filter((i) => i >= 0);
@@ -878,30 +1039,42 @@
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') go(-1);
       else if (e.key.toLowerCase() === 'b') toggleCurtain('black');
       else if (e.key.toLowerCase() === 'w') toggleCurtain('white');
+      else if (e.key.toLowerCase() === 'l') setTool('laser');
+      else if (e.key.toLowerCase() === 'p') setTool('pen');
+      else if (e.key.toLowerCase() === 'h') setTool('hilite');
+      else if (e.key.toLowerCase() === 'e') ink.getContext('2d').clearRect(0, 0, ink.width, ink.height);
+      else if (e.key === 'Home') { pos = 0; drawSlide(); }
+      else if (e.key === 'End') { pos = visibleIndices.length - 1; drawSlide(); }
       else if (e.key === 'Escape') exitOverlays();
     };
     document.addEventListener('keydown', ov._keyHandler);
   }
 
-  function startPresenterView(file) {
+  function startPresenterView(file, fromIdx) {
+    use(file);
     exitOverlays();
+    const st = state;
     const pd = file.pptData;
     const dims = getDims(file);
-    let idx = state.slideIdx;
-    state.presenterTimerSec = 0; state.presenterRunning = true;
-    const fmtTime = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    let idx = fromIdx != null ? fromIdx : st.slideIdx;
+    let notesSize = 17;
+    st.presenterTimerSec = 0; st.presenterRunning = true;
+    const fmtTime = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+    const clock = () => new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
     const ov = document.createElement('div');
     ov.className = 'presenter-overlay'; ov.id = 'presenter-overlay';
     document.body.appendChild(ov); presenterOverlayEl = ov;
 
+    const go = (d) => { const n = idx + d; if (n >= 0 && n < pd.slides.length) { idx = n; renderP(); } };
     const renderP = () => {
       const cur = pd.slides[idx], next = pd.slides[idx + 1];
       ov.innerHTML = `
         <div class="presenter-top">
           <div><strong>Chế độ Diễn giả</strong> — ${S().escHtml(file.title)} (Slide ${idx + 1}/${pd.slides.length})</div>
           <div style="display:flex;align-items:center;gap:10px;">
-            <span class="presenter-timer" id="pv-timer">${fmtTime(state.presenterTimerSec)}</span>
-            <button class="btn btn-sm" id="pv-toggle-tm">${state.presenterRunning ? 'Tạm dừng' : 'Tiếp tục'}</button>
+            <span id="pv-clock" style="font-size:13px;color:#9CA3AF;">${clock()}</span>
+            <span class="presenter-timer" id="pv-timer">${fmtTime(st.presenterTimerSec)}</span>
+            <button class="btn btn-sm" id="pv-toggle-tm">${st.presenterRunning ? 'Tạm dừng' : 'Tiếp tục'}</button>
             <button class="btn btn-sm" id="pv-reset-tm">Đặt lại</button>
             <button class="btn btn-sm btn-primary" id="pv-exit">Kết thúc</button>
           </div>
@@ -909,41 +1082,154 @@
         <div class="presenter-body">
           <div class="presenter-left">
             <div style="font-size:12px;color:#9CA3AF;">Slide hiện tại</div>
-            <div style="flex:1;display:flex;align-items:center;justify-content:center;background:#030712;border-radius:10px;padding:10px;overflow:hidden;">${renderMiniSlide(cur, dims, Math.min(540, Math.max(260, window.innerWidth * 0.52)))}</div>
+            <div style="flex:1;display:flex;align-items:center;justify-content:center;background:#030712;border-radius:10px;padding:10px;overflow:hidden;">${renderMiniSlide(cur, dims, Math.min(540, Math.max(260, window.innerWidth * 0.5)))}</div>
             <div class="presenter-nav">
               <button class="btn btn-sm" id="pv-prev" ${idx <= 0 ? 'disabled' : ''}>◀ Slide trước</button>
               <button class="btn btn-sm btn-primary" id="pv-next" ${idx >= pd.slides.length - 1 ? 'disabled' : ''}>Slide tiếp ▶</button>
-              <button class="btn btn-sm" id="pv-full" style="margin-left:auto;">Mở toàn màn hình</button>
+              <button class="btn btn-sm" id="pv-full" style="margin-left:auto;">Chiếu toàn màn hình</button>
             </div>
           </div>
           <div class="presenter-right">
             <div style="font-size:12px;color:#9CA3AF;">Slide tiếp theo</div>
             <div style="background:#030712;border-radius:10px;padding:10px;display:flex;justify-content:center;">${next ? renderMiniSlide(next, dims, 240) : '<div style="padding:36px;color:#6B7280;font-size:13px;">Hết bài thuyết trình</div>'}</div>
-            <div style="font-size:12px;color:#9CA3AF;margin-top:4px;">Ghi chú diễn giả</div>
-            <div class="presenter-notes-card">${S().escHtml(cur.notes || 'Chưa có ghi chú cho slide này.')}</div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#9CA3AF;margin-top:4px;">Ghi chú diễn giả
+              <button class="btn btn-sm" id="pv-fs-minus" style="margin-left:auto;">A−</button><button class="btn btn-sm" id="pv-fs-plus">A+</button></div>
+            <div class="presenter-notes-card" id="pv-notes" style="font-size:${notesSize}px;">${S().escHtml(cur.notes || 'Chưa có ghi chú cho slide này.')}</div>
           </div>
         </div>`;
       ov.querySelector('#pv-exit').onclick = exitOverlays;
-      ov.querySelector('#pv-prev').onclick = () => { if (idx > 0) { idx--; renderP(); } };
-      ov.querySelector('#pv-next').onclick = () => { if (idx < pd.slides.length - 1) { idx++; renderP(); } };
+      ov.querySelector('#pv-prev').onclick = () => go(-1);
+      ov.querySelector('#pv-next').onclick = () => go(1);
       ov.querySelector('#pv-full').onclick = () => startSlideShow(file, idx);
-      ov.querySelector('#pv-toggle-tm').onclick = () => { state.presenterRunning = !state.presenterRunning; renderP(); };
-      ov.querySelector('#pv-reset-tm').onclick = () => { state.presenterTimerSec = 0; renderP(); };
+      ov.querySelector('#pv-toggle-tm').onclick = () => { st.presenterRunning = !st.presenterRunning; renderP(); };
+      ov.querySelector('#pv-reset-tm').onclick = () => { st.presenterTimerSec = 0; renderP(); };
+      ov.querySelector('#pv-fs-minus').onclick = () => { notesSize = Math.max(11, notesSize - 2); ov.querySelector('#pv-notes').style.fontSize = notesSize + 'px'; };
+      ov.querySelector('#pv-fs-plus').onclick = () => { notesSize = Math.min(40, notesSize + 2); ov.querySelector('#pv-notes').style.fontSize = notesSize + 'px'; };
     };
     renderP();
-    state.presenterInterval = setInterval(() => {
-      if (state.presenterRunning) { state.presenterTimerSec++; const t = document.getElementById('pv-timer'); if (t) t.textContent = fmtTime(state.presenterTimerSec); }
+    ov._keyHandler = (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(1); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
+      else if (e.key === 'Escape') exitOverlays();
+      else if (e.key === 'F5') { e.preventDefault(); startSlideShow(file, idx); }
+    };
+    document.addEventListener('keydown', ov._keyHandler);
+    st.presenterInterval = setInterval(() => {
+      if (st.presenterRunning) st.presenterTimerSec++;
+      const t = ov.querySelector('#pv-timer'); if (t) t.textContent = fmtTime(st.presenterTimerSec);
+      const c = ov.querySelector('#pv-clock'); if (c) c.textContent = clock();
     }, 1000);
+  }
+
+  /* ==================== GEMINI AI: TẠO DÀN Ý SLIDE (v4.0) ==================== */
+  function buildSlidesFromOutline(file, outline) {
+    const theme = S().PPT_THEMES.find((t) => t.id === file.pptData.themeId) || S().PPT_THEMES[0];
+    const dims = getDims(file);
+    const bulletText = (arr) => arr.map((b) => '• ' + b).join('\n\n');
+    return outline.slides.map((o) => {
+      const els = [];
+      if (o.layout === 'title') {
+        els.push(
+          S().makeEl({ type: 'shape', shape: 'rect', x: 0, y: 0, w: 18, h: dims.h, fill: theme.primary }),
+          S().makeEl({ type: 'text', x: 76, y: 165, w: 800, h: 120, text: o.title, fontSize: 46, bold: true, color: theme.titleColor, anim: 'fadeIn' }),
+          S().makeEl({ type: 'text', x: 76, y: 300, w: 700, h: 70, text: o.subtitle || (o.bullets || []).join(' • '), fontSize: 22, color: theme.textColor, anim: 'flyUp' })
+        );
+      } else if (o.layout === 'twoCol') {
+        els.push(
+          S().makeEl({ type: 'text', x: 60, y: 36, w: 840, h: 56, text: o.title, fontSize: 32, bold: true, color: theme.titleColor }),
+          S().makeEl({ type: 'shape', shape: 'roundRect', x: 60, y: 118, w: 400, h: 350, fill: '#F8FAFC', stroke: '#CBD5E1', strokeWidth: 2, radius: 10 }),
+          S().makeEl({ type: 'text', x: 78, y: 138, w: 364, h: 310, text: bulletText(o.bullets), fontSize: 19, color: '#334155' }),
+          S().makeEl({ type: 'shape', shape: 'roundRect', x: 500, y: 118, w: 400, h: 350, fill: '#F8FAFC', stroke: '#CBD5E1', strokeWidth: 2, radius: 10 }),
+          S().makeEl({ type: 'text', x: 518, y: 138, w: 364, h: 310, text: bulletText(o.rightColumn), fontSize: 19, color: '#334155' })
+        );
+      } else {
+        els.push(
+          S().makeEl({ type: 'shape', shape: 'rect', x: 0, y: 0, w: 960, h: 10, fill: theme.primary }),
+          S().makeEl({ type: 'text', x: 60, y: 38, w: 840, h: 56, text: o.title, fontSize: 34, bold: true, color: theme.titleColor }),
+          S().makeEl({ type: 'text', x: 60, y: 120, w: 840, h: 350, text: bulletText(o.bullets), fontSize: 23, color: theme.textColor })
+        );
+      }
+      return S().makeSlide({ bg: theme.bg, bgGrad: o.layout === 'title' ? theme.bgGrad : '', elements: els, notes: o.speakerNotes || '' });
+    });
+  }
+
+  function promptAiOutline(file) {
+    use(file);
+    const docs = (A().getAvailableDocsForAi && A().getAvailableDocsForAi()) || [];
+    let pendingReqId = null, busy = false;
+    A().showModal({
+      title: 'AI Tạo dàn ý Slide (Gemini)', wide: true, hideConfirm: true, cancelText: 'Đóng',
+      body: `
+        <div class="form-row"><label>Chủ đề thuyết trình</label><textarea id="ao-topic" rows="3" placeholder="Ví dụ: Kế hoạch marketing quý 4 cho sản phẩm mới..."></textarea></div>
+        <div class="form-row"><label>Hoặc lấy nội dung từ tài liệu Docs</label>
+          <select id="ao-doc"><option value="">— Không dùng tài liệu —</option>${docs.map((d) => `<option value="${d.id}">${S().escHtml(d.title)}${d.isOpen ? ' (đang mở)' : ''}</option>`).join('')}</select></div>
+        <div class="form-row"><label>Số slide: <b id="ao-cnt-lbl">6</b></label><input type="range" id="ao-cnt" min="3" max="12" value="6"></div>
+        <div id="ao-status"></div>
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <button class="btn btn-primary" id="ao-go">${window.icon('ai', 15)} Tạo dàn ý</button>
+          <button class="btn" id="ao-cancel" style="display:none;">Hủy yêu cầu</button>
+        </div>`,
+      onOpen: (box, close) => {
+        const $ = (q) => box.querySelector(q);
+        const status = (cls, html) => { $('#ao-status').innerHTML = html ? `<div class="ai-status-banner ${cls}">${html}</div>` : ''; };
+        $('#ao-cnt').oninput = () => { $('#ao-cnt-lbl').textContent = $('#ao-cnt').value; };
+        $('#ao-cancel').onclick = () => { if (pendingReqId) AI().cancelRequest(pendingReqId); };
+        const run = async () => {
+          if (busy) return;
+          use(file);
+          const topic = $('#ao-topic').value.trim();
+          const docId = $('#ao-doc').value;
+          const doc = docs.find((d) => d.id === docId);
+          if (!topic && !doc) { status('warn', 'Hãy nhập chủ đề hoặc chọn một tài liệu Docs.'); return; }
+          if (!AI().isConfigured()) {
+            status('warn', 'Chưa có API Key Gemini. <button class="btn btn-sm" id="ao-open-set">Mở Cài đặt AI</button>');
+            const b = $('#ao-open-set'); if (b) b.onclick = () => { close(); A().openAiSettingsModal(); };
+            return;
+          }
+          busy = true; $('#ao-go').disabled = true; $('#ao-cancel').style.display = '';
+          status('loading', '<span class="ai-spinner"></span> Gemini đang soạn dàn ý...');
+          try {
+            const outline = await AI().generateSlidesOutline({
+              topic, sourceDocTitle: doc && doc.title, sourceDocText: doc && doc.plainText,
+              slideCount: Number($('#ao-cnt').value), onCancelReady: (id) => { pendingReqId = id; }
+            });
+            use(file);
+            const newSlides = buildSlidesFromOutline(file, outline);
+            file.pptData.slides.splice(state.slideIdx + 1, 0, ...newSlides);
+            state.slideIdx = state.slideIdx + 1; state.selectedElId = null;
+            commitChange(file); close(); A().render();
+            A().toast(`Đã tạo ${newSlides.length} slide kèm ghi chú diễn giả.`);
+          } catch (err) {
+            busy = false; $('#ao-go').disabled = false; $('#ao-cancel').style.display = 'none';
+            if (err && err.code === 'ABORTED') { status('warn', 'Đã hủy yêu cầu.'); return; }
+            const is429 = err && err.code === 'RATE_LIMIT_429';
+            const isKey = err && err.code === 'INVALID_KEY';
+            status(is429 ? 'warn' : 'err',
+              `<div style="flex:1;">${S().escHtml((err && err.userMessage) || 'Lỗi kết nối AI')}</div>` +
+              `<div style="display:flex;gap:6px;">` +
+              `${isKey ? '<button type="button" class="btn btn-sm" id="ao-fix-key">Đổi Key</button>' : ''}` +
+              `<button type="button" class="btn btn-sm btn-primary" id="ao-retry">Thử lại</button>` +
+              `</div>`);
+            const fk = $('#ao-fix-key'); if (fk) fk.onclick = () => { close(); A().openAiSettingsModal(); };
+            const rb = $('#ao-retry'); if (rb) rb.onclick = run;
+          } finally {
+            pendingReqId = null;
+          }
+        };
+        $('#ao-go').onclick = run;
+      }
+    });
   }
 
   function exitOverlays() {
     clearInterval(autoPlayTimer); autoPlayTimer = null;
     if (showOverlayEl) { if (showOverlayEl._keyHandler) document.removeEventListener('keydown', showOverlayEl._keyHandler); showOverlayEl.remove(); showOverlayEl = null; }
-    if (presenterOverlayEl) { presenterOverlayEl.remove(); presenterOverlayEl = null; }
-    if (state.presenterInterval) { clearInterval(state.presenterInterval); state.presenterInterval = null; }
+    if (presenterOverlayEl) { if (presenterOverlayEl._keyHandler) document.removeEventListener('keydown', presenterOverlayEl._keyHandler); presenterOverlayEl.remove(); presenterOverlayEl = null; }
+    Object.values(states).forEach((st) => { if (st.presenterInterval) { clearInterval(st.presenterInterval); st.presenterInterval = null; } });
   }
 
-  function runAction(act, file) {
+  function runAction(act, file, mountEl) {
+    use(file, mountEl);
     const pd = file.pptData, sl = currentSlide(file), el = selectedEl(file), dims = getDims(file);
     switch (act) {
       case 'newSlide': promptNewSlideLayout(file); break;
@@ -973,9 +1259,9 @@
       case 'applyBgAll': pd.slides.forEach((s) => { s.bg = sl.bg; s.bgGrad = sl.bgGrad; s.bgImage = sl.bgImage; }); commitChange(file); A().toast('Đã áp dụng nền cho toàn bộ slide.'); break;
       case 'toggleGrid': state.showGrid = !state.showGrid; A().render(); break;
       case 'trAll': pd.slides.forEach((s) => { s.transition = sl.transition; s.duration = sl.duration; }); commitChange(file); A().toast('Đã áp dụng chuyển tiếp cho tất cả slide.'); break;
-      case 'previewTr': { const cv = document.getElementById('ppt-slide-canvas'); if (cv && sl.transition && sl.transition !== 'none') { cv.classList.remove(`tr-${sl.transition}`); void cv.offsetWidth; cv.classList.add(`tr-${sl.transition}`); } break; }
+      case 'previewTr': { const cv = mountOf(file).querySelector('.ppt-slide-canvas'); if (cv && sl.transition && sl.transition !== 'none') { cv.classList.remove(`tr-${sl.transition}`); void cv.offsetWidth; cv.classList.add(`tr-${sl.transition}`); } break; }
       case 'previewAnims': {
-        const cv = document.getElementById('ppt-slide-canvas');
+        const cv = mountOf(file).querySelector('.ppt-slide-canvas');
         if (cv) {
           cv.innerHTML = renderSlideInner(sl, true);
           setTimeout(() => A().render(), 1800);
@@ -989,6 +1275,8 @@
       case 'toggleSorter': state.sorterMode = !state.sorterMode; A().render(); break;
       case 'toggleHide': sl.hidden = !sl.hidden; commitChange(file); A().render(); break;
       case 'focusMode': A().toggleFocusMode(); break;
+      case 'aiOutline': promptAiOutline(file); break;
+      case 'inkToggle': if (Ink()) { Ink().toolConfig.enabled = !Ink().toolConfig.enabled; A().render(); } break;
       case 'versions': A().openVersionHistory(file.id); break;
       case 'exportPdf': A().printDocById(file.id); break;
       case 'exportHtml': A().exportDocNative(file.id, 'html'); break;
@@ -996,21 +1284,23 @@
   }
 
   function bindEvents(container, file, dims) {
+    const st = use(file);
     const fileBtn = container.querySelector('#ribbon-open-file');
     if (fileBtn) fileBtn.onclick = () => A().openBackstage();
-    container.querySelectorAll('[data-p-tab]').forEach((t) => { t.onclick = () => { state.activeTab = t.dataset.pTab; state.ribbonCollapsed = false; A().render(); }; });
+    container.querySelectorAll('[data-p-tab]').forEach((t) => { t.onclick = () => { use(file); st.activeTab = t.dataset.pTab; st.ribbonCollapsed = false; A().render(); }; });
     const rTog = container.querySelector('#p-ribbon-toggle');
-    if (rTog) rTog.onclick = () => { state.ribbonCollapsed = !state.ribbonCollapsed; A().render(); };
-    container.querySelectorAll('[data-p-act]').forEach((b) => { b.onclick = () => runAction(b.dataset.pAct, file); });
+    if (rTog) rTog.onclick = () => { use(file); st.ribbonCollapsed = !st.ribbonCollapsed; A().render(); };
+    container.querySelectorAll('[data-p-act]').forEach((b) => { b.onclick = () => { use(file); runAction(b.dataset.pAct, file); }; });
 
     const sel = selectedEl(file);
-    container.querySelectorAll('[data-p-fmt]').forEach((b) => { b.onclick = () => { if (sel) { sel[b.dataset.pFmt] = !sel[b.dataset.pFmt]; commitChange(file); A().render(); } }; });
-    container.querySelectorAll('[data-p-align]').forEach((b) => { b.onclick = () => { if (sel) { sel.align = b.dataset.pAlign; commitChange(file); A().render(); } }; });
+    container.querySelectorAll('[data-p-fmt]').forEach((b) => { b.onclick = () => { use(file); if (sel) { sel[b.dataset.pFmt] = !sel[b.dataset.pFmt]; commitChange(file); A().render(); } }; });
+    container.querySelectorAll('[data-p-align]').forEach((b) => { b.onclick = () => { use(file); if (sel) { sel.align = b.dataset.pAlign; commitChange(file); A().render(); } }; });
     const fsSel = container.querySelector('#p-font-size');
-    if (fsSel) fsSel.onchange = () => { if (sel) { sel.fontSize = Number(fsSel.value); commitChange(file); A().render(); } };
+    if (fsSel) fsSel.onchange = () => { use(file); if (sel) { sel.fontSize = Number(fsSel.value); commitChange(file); A().render(); } };
 
     container.querySelectorAll('[data-p-theme]').forEach((b) => {
       b.onclick = () => {
+        use(file);
         const th = S().PPT_THEMES.find((t) => t.id === b.dataset.pTheme);
         if (!th) return;
         file.pptData.themeId = th.id;
@@ -1019,89 +1309,125 @@
       };
     });
     const bgInp = container.querySelector('#p-bg-color');
-    if (bgInp) bgInp.onchange = () => { const s = currentSlide(file); s.bg = bgInp.value; s.bgGrad = ''; s.bgImage = ''; commitChange(file); A().render(); };
-    container.querySelectorAll('[data-p-aspect]').forEach((b) => { b.onclick = () => { file.pptData.aspect = b.dataset.pAspect; commitChange(file); A().render(); }; });
-    container.querySelectorAll('[data-p-tr]').forEach((b) => { b.onclick = () => { currentSlide(file).transition = b.dataset.pTr; commitChange(file); A().render(); }; });
+    if (bgInp) bgInp.onchange = () => { use(file); const s = currentSlide(file); s.bg = bgInp.value; s.bgGrad = ''; s.bgImage = ''; commitChange(file); A().render(); };
+    container.querySelectorAll('[data-p-aspect]').forEach((b) => { b.onclick = () => { use(file); file.pptData.aspect = b.dataset.pAspect; commitChange(file); A().render(); }; });
+    container.querySelectorAll('[data-p-tr]').forEach((b) => { b.onclick = () => { use(file); currentSlide(file).transition = b.dataset.pTr; commitChange(file); A().render(); }; });
     const durSel = container.querySelector('#p-tr-dur');
-    if (durSel) durSel.onchange = () => { currentSlide(file).duration = Number(durSel.value); commitChange(file); };
-    container.querySelectorAll('[data-p-anim]').forEach((b) => { b.onclick = () => { if (sel) { sel.anim = b.dataset.pAnim; commitChange(file); A().render(); } }; });
+    if (durSel) durSel.onchange = () => { use(file); currentSlide(file).duration = Number(durSel.value); commitChange(file); };
+    container.querySelectorAll('[data-p-anim]').forEach((b) => { b.onclick = () => { use(file); if (sel) { sel.anim = b.dataset.pAnim; commitChange(file); A().render(); } }; });
 
-    container.querySelectorAll('[data-go-slide]').forEach((r) => { r.onclick = () => { state.slideIdx = Number(r.dataset.goSlide); state.selectedElId = null; state.editingElId = null; A().render(); }; });
-    container.querySelectorAll('[data-sorter-idx]').forEach((r) => { r.onclick = () => { state.slideIdx = Number(r.dataset.sorterIdx); state.sorterMode = false; A().render(); }; });
-    container.querySelectorAll('[data-sel-layer]').forEach((b) => { b.onclick = () => { state.selectedElId = b.dataset.selLayer; state.editingElId = null; A().render(); }; });
+    container.querySelectorAll('[data-go-slide]').forEach((r) => { r.onclick = () => { use(file); st.slideIdx = Number(r.dataset.goSlide); st.selectedElId = null; st.editingElId = null; A().render(); }; });
+    container.querySelectorAll('[data-sorter-idx]').forEach((r) => { r.onclick = () => { use(file); st.slideIdx = Number(r.dataset.sorterIdx); st.sorterMode = false; A().render(); }; });
+    container.querySelectorAll('[data-sel-layer]').forEach((b) => { b.onclick = () => { use(file); st.selectedElId = b.dataset.selLayer; st.editingElId = null; A().render(); }; });
 
-    const notesTog = container.querySelector('#p-notes-toggle');
-    if (notesTog) notesTog.onclick = () => { state.notesCollapsed = !state.notesCollapsed; A().render(); };
-    const notesArea = container.querySelector('#p-notes-area');
-    if (notesArea) notesArea.oninput = () => { currentSlide(file).notes = notesArea.value; A().scheduleSave(); };
+    const notesTog = container.querySelector('.ppt-notes-head');
+    if (notesTog) notesTog.onclick = () => { use(file); st.notesCollapsed = !st.notesCollapsed; A().render(); };
+    const notesArea = container.querySelector('.ppt-notes-bar textarea');
+    if (notesArea) notesArea.oninput = () => { use(file); currentSlide(file).notes = notesArea.value; A().scheduleSave(file); };
 
     const inspClose = container.querySelector('#p-insp-close');
-    if (inspClose) inspClose.onclick = () => { state.showInspector = false; A().render(); };
+    if (inspClose) inspClose.onclick = () => { use(file); st.showInspector = false; A().render(); };
     if (sel) {
       const bindNum = (id, key, min) => {
         const inp = container.querySelector(id);
-        if (inp) inp.onchange = () => { let v = Number(inp.value); if (!Number.isFinite(v)) return; if (min != null) v = Math.max(min, v); sel[key] = v; commitChange(file); A().render(); };
+        if (inp) inp.onchange = () => { use(file); let v = Number(inp.value); if (!Number.isFinite(v)) return; if (min != null) v = Math.max(min, v); sel[key] = v; commitChange(file); A().render(); };
       };
       bindNum('#in-x', 'x'); bindNum('#in-y', 'y'); bindNum('#in-w', 'w', 20); bindNum('#in-h', 'h', 16);
       bindNum('#in-rot', 'rotation'); bindNum('#in-fs', 'fontSize', 8); bindNum('#in-sw', 'strokeWidth', 0); bindNum('#in-rad', 'radius', 0);
-      const op = container.querySelector('#in-op'); if (op) op.oninput = () => { sel.opacity = Number(op.value); commitChange(file); A().render(); };
-      const bindCol = (id, key) => { const inp = container.querySelector(id); if (inp) inp.onchange = () => { sel[key] = inp.value; commitChange(file); A().render(); }; };
+      const op = container.querySelector('#in-op'); if (op) op.oninput = () => { use(file); sel.opacity = Number(op.value); commitChange(file); A().render(); };
+      const bindCol = (id, key) => { const inp = container.querySelector(id); if (inp) inp.onchange = () => { use(file); sel[key] = inp.value; commitChange(file); A().render(); }; };
       bindCol('#in-tc', 'color'); bindCol('#in-fill', 'fill'); bindCol('#in-stroke', 'stroke');
-      const sh = container.querySelector('#in-shadow'); if (sh) sh.onchange = () => { sel.shadow = sh.checked; commitChange(file); A().render(); };
-      const ech = container.querySelector('#in-edit-chart'); if (ech) ech.onclick = () => promptChartModal(file, sel);
+      const sh = container.querySelector('#in-shadow'); if (sh) sh.onchange = () => { use(file); sel.shadow = sh.checked; commitChange(file); A().render(); };
+      const ech = container.querySelector('#in-edit-chart'); if (ech) ech.onclick = () => { use(file); promptChartModal(file, sel); };
     }
 
     container.querySelectorAll('[data-el-text]').forEach((t) => {
-      t.oninput = () => { const el = currentSlide(file).elements.find((x) => x.id === t.dataset.elText); if (el) { el.text = t.innerText; A().scheduleSave(); } };
-      t.onblur = () => commitChange(file);
+      t.oninput = () => { use(file); const el = currentSlide(file).elements.find((x) => x.id === t.dataset.elText); if (el) { el.text = t.innerText; A().scheduleSave(file); } };
+      t.onblur = () => { use(file); commitChange(file); };
     });
     container.querySelectorAll('[data-tbl-cell]').forEach((td) => {
-      td.oninput = () => { const [elId, r, c] = td.dataset.tblCell.split(':'); const el = currentSlide(file).elements.find((x) => x.id === elId); if (el && el.table && el.table.rows[Number(r)]) { el.table.rows[Number(r)][Number(c)] = td.textContent; A().scheduleSave(); } };
-      td.onblur = () => commitChange(file);
+      td.oninput = () => { use(file); const [elId, r, c] = td.dataset.tblCell.split(':'); const el = currentSlide(file).elements.find((x) => x.id === elId); if (el && el.table && el.table.rows[Number(r)]) { el.table.rows[Number(r)][Number(c)] = td.textContent; A().scheduleSave(file); } };
+      td.onblur = () => { use(file); commitChange(file); };
     });
 
-    const canvas = container.querySelector('#ppt-slide-canvas');
+    const canvas = container.querySelector('.ppt-slide-canvas');
     if (canvas) attachCanvasPointer(canvas, file, dims);
   }
 
   function buildPrintStage(file) {
+    use(file);
     const pd = file.pptData, dims = getDims(file);
     const scale = dims.w > dims.h ? 1.0 : 0.72;
     const html = pd.slides.filter((s) => !s.hidden).map((sl) => `
       <div class="print-slide-page" style="width:${dims.w}px;height:${dims.h}px;background:${slideBgStyle(sl)};transform:scale(${scale});transform-origin:top left;">
         ${renderSlideInner(sl, false)}
+        ${Ink() && sl.inkVisible !== false ? Ink().strokesToSvgOverlay(sl.inkStrokes || [], dims.w, dims.h) : ''}
       </div>`).join('');
     return { landscape: true, html };
   }
 
-  function handleShortcut(e, file) {
+  function handleShortcut(e, file, mountEl) {
+    use(file, mountEl);
     if (showOverlayEl || presenterOverlayEl) return false;
-    if (e.key === 'F5') { e.preventDefault(); startSlideShow(file, 0); return true; }
     const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(file); return true; }
-    if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(file); return true; }
-    if (mod && e.key.toLowerCase() === 'd' && state.selectedElId) { e.preventDefault(); runAction('dupEl', file); return true; }
-    if (e.key === 'Delete' && state.selectedElId && !state.editingElId) { runAction('delEl', file); return true; }
+    const tag = (e.target && e.target.tagName) || '';
+    const typing = state.editingElId || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable);
+    if (e.key === 'F5' && e.altKey) { e.preventDefault(); startPresenterView(file); return true; }
+    if (e.key === 'F5') { e.preventDefault(); startSlideShow(file, e.shiftKey ? state.slideIdx : 0); return true; }
+    if (mod && e.shiftKey && e.key.toLowerCase() === 'g') { e.preventDefault(); promptAiOutline(file); return true; }
+    if (typing) return false;
+    const k = e.key.toLowerCase();
+    if (mod && k === 'z') { e.preventDefault(); undo(file); return true; }
+    if (mod && k === 'y') { e.preventDefault(); redo(file); return true; }
+    if (mod && k === 'm') { e.preventDefault(); runAction('newSlide', file, mountEl); return true; }
+    if (mod && k === 'd') { e.preventDefault(); runAction(state.selectedElId ? 'dupEl' : 'dupSlide', file, mountEl); return true; }
+    if (mod && e.key === ']' && state.selectedElId) { e.preventDefault(); runAction('front', file, mountEl); return true; }
+    if (mod && e.key === '[' && state.selectedElId) { e.preventDefault(); runAction('back', file, mountEl); return true; }
+    if (e.key === 'Delete' && state.selectedElId) { runAction('delEl', file, mountEl); return true; }
+    if (state.selectedElId && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+      const el = selectedEl(file);
+      if (el && !el.locked) {
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 1;
+        if (e.key === 'ArrowLeft') el.x -= step; else if (e.key === 'ArrowRight') el.x += step;
+        else if (e.key === 'ArrowUp') el.y -= step; else el.y += step;
+        commitChange(file); A().render();
+        return true;
+      }
+    }
     return false;
   }
 
+  function getCommands(file, mountEl) {
+    const go = (act) => () => runAction(act, file, mountEl);
+    return [
+      { label: 'AI Tạo dàn ý Slide từ chủ đề / Docs', group: 'Gemini AI', icon: 'ai', shortcut: 'Ctrl+Shift+G', keywords: 'gemini ai dan y outline', act: go('aiOutline') },
+      { label: 'Thêm Slide mới (chọn bố cục)', group: 'Slides', icon: 'plus', shortcut: 'Ctrl+M', act: go('newSlide') },
+      { label: 'Nhân bản Slide', group: 'Slides', icon: 'copy', act: go('dupSlide') },
+      { label: 'Chèn Sơ đồ SmartArt', group: 'Slides', icon: 'smartart', act: go('addSmartArt') },
+      { label: 'Chèn Biểu đồ SVG', group: 'Slides', icon: 'chart', act: go('addChart') },
+      { label: 'Chèn Hình khối Vector', group: 'Slides', icon: 'shape', act: go('addShape') },
+      { label: 'Chèn Bảng biểu', group: 'Slides', icon: 'table', act: go('addTable') },
+      { label: 'Chèn Mã QR', group: 'Slides', icon: 'qr', act: go('addQr') },
+      { label: 'Vẽ tay S-Pen chèn lên Slide', group: 'Slides', icon: 'pen', act: go('drawPad') },
+      { label: 'Bật/tắt Lớp chú thích bút cảm ứng', group: 'Slides', icon: 'stylus', keywords: 'ink pen but', act: go('inkToggle') },
+      { label: 'Bật/tắt Lưới căn chỉnh', group: 'Slides', icon: 'gridLines', act: go('toggleGrid') },
+      { label: 'Trình chiếu từ đầu', group: 'Trình chiếu', icon: 'play', shortcut: 'F5', act: go('playAll') },
+      { label: 'Trình chiếu từ Slide hiện tại', group: 'Trình chiếu', icon: 'play', shortcut: 'Shift+F5', act: go('playCur') },
+      { label: 'Mở Chế độ Diễn giả (Presenter View)', group: 'Trình chiếu', icon: 'presenter', shortcut: 'Alt+F5', act: go('presenter') },
+      { label: 'Sắp xếp Slide (lưới)', group: 'Slides', icon: 'sorter', act: go('toggleSorter') },
+      { label: 'Lịch sử phiên bản', group: 'Tệp', icon: 'history', act: go('versions') },
+      { label: 'Xuất PDF', group: 'Tệp', icon: 'pdf', act: go('exportPdf') }
+    ];
+  }
+
   window.OfficePPT = {
-    render, state, undo, redo,
-    setZoom: (z, file) => { state.zoom = Math.max(50, Math.min(200, z)); fitStage(file); },
+    render, mountRibbon, undo, redo, updateStatsBar, getCommands,
+    get state() { return state; },
+    getZoom: (file) => use(file).zoom,
+    setZoom: (z, file, mountEl) => { use(file, mountEl); state.zoom = Math.max(50, Math.min(200, z)); fitStage(file, mountEl); },
     fitStage, renderSlideInner, buildPrintStage, handleShortcut,
     isOverlayOpen: () => !!(showOverlayEl || presenterOverlayEl),
-    exitOverlays, runAction,
-    commands: [
-      { label: 'Chèn Sơ đồ SmartArt (Quy trình / SWOT / Timeline)', group: 'PowerPoint', act: (f) => runAction('addSmartArt', f) },
-      { label: 'Vẽ tay S-Pen chèn lên Slide', group: 'PowerPoint', act: (f) => runAction('drawPad', f) },
-      { label: 'Tạo & chèn Mã QR lên Slide', group: 'PowerPoint', act: (f) => runAction('addQr', f) },
-      { label: 'Thêm Slide mới (chọn bố cục)', group: 'PowerPoint', act: (f) => runAction('newSlide', f) },
-      { label: 'Chèn Biểu đồ SVG (Cột / Đường / Tròn)', group: 'PowerPoint', act: (f) => runAction('addChart', f) },
-      { label: 'Chèn Hình khối Vector (10 mẫu)', group: 'PowerPoint', act: (f) => runAction('addShape', f) },
-      { label: 'Bật/tắt Lưới căn chỉnh (Gridlines)', group: 'PowerPoint', act: (f) => runAction('toggleGrid', f) },
-      { label: 'Trình chiếu từ đầu (F5)', group: 'PowerPoint', act: (f) => runAction('playAll', f) },
-      { label: 'Mở Chế độ Diễn giả', group: 'PowerPoint', act: (f) => runAction('presenter', f) },
-      { label: 'Lưu / Khôi phục Lịch sử phiên bản', group: 'PowerPoint', act: (f) => runAction('versions', f) }
-    ]
+    exitOverlays, runAction, promptAiOutline, computeSnap
   };
 })();

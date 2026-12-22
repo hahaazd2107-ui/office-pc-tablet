@@ -214,8 +214,8 @@
     const heroHtml = isHome && !q ? `
       <div class="hub-hero">
         <div style="z-index:1;">
-          <h2>${greetingText()} Sẵn sàng làm việc cùng Office PC 3.0</h2>
-          <p>Soạn thảo Word, thiết kế PowerPoint có SmartArt &amp; Hoạt ảnh, quản lý tệp 100% offline trên tablet.</p>
+          <h2>${greetingText()} Sẵn sàng làm việc cùng Office PC 4.0</h2>
+          <p>Soạn thảo Docs (LaTeX, Typewriter, Gemini AI), trình chiếu Slides (Smart Guides, AI Dàn ý), Split View &amp; Bút cảm ứng chuẩn PC trên tablet.</p>
         </div>
         <div class="hub-hero-stats">
           <div class="hero-stat"><strong>${activeAll.length}</strong><span>Tất cả tệp</span></div>
