@@ -21,6 +21,7 @@ import android.widget.Toast
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -31,12 +32,19 @@ class MainActivity : Activity() {
     private var pendingExportBytes: ByteArray? = null
     private var pendingImageCallbackId: String? = null
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+    private var pageLoaded = false
+    private var pendingViewUri: Uri? = null
+
+    val blobsDir: File by lazy {
+        File(filesDir, "blobs").apply { if (!exists()) mkdirs() }
+    }
 
     companion object {
         private const val REQ_EXPORT = 1001
         private const val REQ_IMPORT = 1002
         private const val REQ_IMAGE = 1003
         private const val REQ_FILE_CHOOSER = 1004
+        private const val MAX_IMPORT_BYTES = 80L * 1024L * 1024L
         private const val APP_URL = "https://appassets.androidplatform.net/assets/office/index.html"
     }
 
@@ -54,6 +62,7 @@ class MainActivity : Activity() {
 
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .addPathHandler("/blobs/", WebViewAssetLoader.InternalStoragePathHandler(this, blobsDir))
             .build()
 
         webView.settings.apply {
@@ -87,6 +96,16 @@ class MainActivity : Activity() {
                 val url = request.url.toString()
                 return !url.startsWith("https://appassets.androidplatform.net/")
             }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                pageLoaded = true
+                val pending = pendingViewUri
+                pendingViewUri = null
+                if (pending != null) {
+                    stageUriAndDispatchToJs(pending)
+                }
+            }
         }
 
         webView.webChromeClient = object : WebChromeClient() {
@@ -113,7 +132,27 @@ class MainActivity : Activity() {
 
         nativeBridge = NativeBridge(this, webView)
         webView.addJavascriptInterface(nativeBridge!!, "NativeOffice")
+        handleViewIntent(intent)
         webView.loadUrl(APP_URL)
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        if (intent != null) {
+            setIntent(intent)
+            handleViewIntent(intent)
+        }
+    }
+
+    private fun handleViewIntent(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_VIEW) {
+            val uri = intent.data ?: return
+            if (pageLoaded) {
+                stageUriAndDispatchToJs(uri)
+            } else {
+                pendingViewUri = uri
+            }
+        }
     }
 
     fun launchExportDocument(fileName: String, mimeType: String, bytes: ByteArray) {
@@ -201,20 +240,7 @@ class MainActivity : Activity() {
             }
 
             REQ_IMPORT -> {
-                Thread {
-                    try {
-                        val fileName = getDisplayName(uri) ?: "imported_file.txt"
-                        val content = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
-                            it.readText()
-                        } ?: ""
-                        val js = "window.__onNativeFileImported && window.__onNativeFileImported(${JSONObject.quote(fileName)}, ${JSONObject.quote(content)})"
-                        runOnUiThread { webView.evaluateJavascript(js, null) }
-                    } catch (e: Exception) {
-                        runOnUiThread {
-                            Toast.makeText(this, "Không thể đọc tệp: ${e.message}", Toast.LENGTH_LONG).show()
-                        }
-                    }
-                }.start()
+                stageUriAndDispatchToJs(uri)
             }
 
             REQ_IMAGE -> {
@@ -239,6 +265,71 @@ class MainActivity : Activity() {
                 }.start()
             }
         }
+    }
+
+    private fun stageUriAndDispatchToJs(uri: Uri) {
+        Thread {
+            val fileName = getDisplayName(uri) ?: "imported_file"
+            var destFile: File? = null
+            try {
+                val mimeType = contentResolver.getType(uri) ?: ""
+                val inputStream = contentResolver.openInputStream(uri)
+                if (inputStream == null) {
+                    notifyImportError(fileName, "Không thể mở luồng đọc tệp từ thiết bị.")
+                    return@Thread
+                }
+
+                val blobName = "blob_${System.currentTimeMillis()}_${(1000..9999).random()}.bin"
+                destFile = File(blobsDir, blobName)
+                val magicBuf = ByteArray(16)
+                var magicLen = 0
+                var totalBytes = 0L
+                val buffer = ByteArray(64 * 1024)
+
+                inputStream.use { input ->
+                    destFile.outputStream().use { out ->
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            totalBytes += read
+                            if (totalBytes > MAX_IMPORT_BYTES) {
+                                destFile.delete()
+                                notifyImportError(fileName, "Tệp vượt quá giới hạn dung lượng 80 MB.")
+                                return@Thread
+                            }
+                            if (magicLen < 16) {
+                                val take = minOf(16 - magicLen, read)
+                                System.arraycopy(buffer, 0, magicBuf, magicLen, take)
+                                magicLen += take
+                            }
+                            out.write(buffer, 0, read)
+                        }
+                        out.flush()
+                    }
+                }
+
+                val magicHex = magicBuf.copyOf(magicLen).joinToString("") { "%02x".format(it) }
+                val payload = JSONObject().apply {
+                    put("fileName", fileName)
+                    put("mimeType", mimeType)
+                    put("byteSize", totalBytes)
+                    put("magicHex", magicHex)
+                    put("blobName", blobName)
+                    put("blobUrl", "https://appassets.androidplatform.net/blobs/$blobName")
+                }
+                val js = "window.OfficeFileDispatcher && window.OfficeFileDispatcher.dispatchNativeStaged($payload)"
+                runOnUiThread { webView.evaluateJavascript(js, null) }
+            } catch (e: Exception) {
+                try { destFile?.delete() } catch (_: Exception) {}
+                notifyImportError(fileName, e.message ?: "Không thể đọc tệp từ thiết bị.")
+            }
+        }.start()
+    }
+
+    private fun notifyImportError(fileName: String, message: String) {
+        val js = "window.OfficeFileDispatcher && window.OfficeFileDispatcher.showImportError(" +
+            "${JSONObject.quote(fileName)}, ${JSONObject.quote(message)})"
+        runOnUiThread { webView.evaluateJavascript(js, null) }
     }
 
     private fun getDisplayName(uri: Uri): String? {

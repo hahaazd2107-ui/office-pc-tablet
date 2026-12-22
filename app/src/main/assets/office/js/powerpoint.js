@@ -950,16 +950,37 @@
     const stage = ov.querySelector('#ss-stage');
     const curtain = ov.querySelector('#ss-curtain');
     const counter = ov.querySelector('#ss-counter');
-    ink.width = window.innerWidth; ink.height = window.innerHeight;
+
+    const getShowSize = () => ({
+      vw: ov.clientWidth || window.innerWidth,
+      vh: ov.clientHeight || window.innerHeight
+    });
+
+    const syncShowSize = () => {
+      const { vw, vh } = getShowSize();
+      ink.width = vw; ink.height = vh;
+      const scale = Math.min(vw / dims.w, vh / dims.h);
+      stage.style.width = Math.round(dims.w * scale) + 'px';
+      stage.style.height = Math.round(dims.h * scale) + 'px';
+      const cv = stage.querySelector('.ppt-slide-canvas');
+      if (cv) cv.style.transform = `scale(${scale})`;
+      return scale;
+    };
+    syncShowSize();
+    ov._resizeHandler = syncShowSize;
+    window.addEventListener('resize', ov._resizeHandler);
 
     const drawSlide = () => {
       const sl = pd.slides[visibleIndices[pos]];
-      const scale = Math.min(window.innerWidth / dims.w, window.innerHeight / dims.h);
+      const { vw, vh } = getShowSize();
+      const scale = Math.min(vw / dims.w, vh / dims.h);
       stage.style.width = Math.round(dims.w * scale) + 'px';
       stage.style.height = Math.round(dims.h * scale) + 'px';
       const cls = sl.transition && sl.transition !== 'none' ? `tr-${sl.transition}` : '';
-      stage.innerHTML = `<div class="ppt-slide-canvas ${cls}" style="width:${dims.w}px;height:${dims.h}px;background:${slideBgStyle(sl)};transform:scale(${scale});--tr-dur:${sl.duration || 500}ms;">
-        ${renderSlideInner(sl, true)}
+      stage.innerHTML = `<div class="ss-transition-wrap ${cls}" style="width:100%;height:100%;--tr-dur:${sl.duration || 500}ms;">
+        <div class="ppt-slide-canvas" style="width:${dims.w}px;height:${dims.h}px;background:${slideBgStyle(sl)};transform:scale(${scale});">
+          ${renderSlideInner(sl, true)}
+        </div>
       </div>`;
       counter.textContent = `${pos + 1} / ${visibleIndices.length}`;
       ink.getContext('2d').clearRect(0, 0, ink.width, ink.height);
@@ -1223,7 +1244,11 @@
 
   function exitOverlays() {
     clearInterval(autoPlayTimer); autoPlayTimer = null;
-    if (showOverlayEl) { if (showOverlayEl._keyHandler) document.removeEventListener('keydown', showOverlayEl._keyHandler); showOverlayEl.remove(); showOverlayEl = null; }
+    if (showOverlayEl) {
+      if (showOverlayEl._keyHandler) document.removeEventListener('keydown', showOverlayEl._keyHandler);
+      if (showOverlayEl._resizeHandler) window.removeEventListener('resize', showOverlayEl._resizeHandler);
+      showOverlayEl.remove(); showOverlayEl = null;
+    }
     if (presenterOverlayEl) { if (presenterOverlayEl._keyHandler) document.removeEventListener('keydown', presenterOverlayEl._keyHandler); presenterOverlayEl.remove(); presenterOverlayEl = null; }
     Object.values(states).forEach((st) => { if (st.presenterInterval) { clearInterval(st.presenterInterval); st.presenterInterval = null; } });
   }
@@ -1259,7 +1284,22 @@
       case 'applyBgAll': pd.slides.forEach((s) => { s.bg = sl.bg; s.bgGrad = sl.bgGrad; s.bgImage = sl.bgImage; }); commitChange(file); A().toast('Đã áp dụng nền cho toàn bộ slide.'); break;
       case 'toggleGrid': state.showGrid = !state.showGrid; A().render(); break;
       case 'trAll': pd.slides.forEach((s) => { s.transition = sl.transition; s.duration = sl.duration; }); commitChange(file); A().toast('Đã áp dụng chuyển tiếp cho tất cả slide.'); break;
-      case 'previewTr': { const cv = mountOf(file).querySelector('.ppt-slide-canvas'); if (cv && sl.transition && sl.transition !== 'none') { cv.classList.remove(`tr-${sl.transition}`); void cv.offsetWidth; cv.classList.add(`tr-${sl.transition}`); } break; }
+      case 'previewTr': {
+        const root = mountOf(file);
+        const host = root.querySelector('.ppt-slide-host');
+        const cv = root.querySelector('.ppt-slide-canvas');
+        const trClasses = TRANSITIONS.filter((t) => t.key !== 'none').map((t) => `tr-${t.key}`);
+        if (cv) cv.classList.remove(...trClasses);
+        if (host && sl.transition && sl.transition !== 'none') {
+          host.classList.remove(...trClasses);
+          host.style.setProperty('--tr-dur', (sl.duration || 500) + 'ms');
+          void host.offsetWidth;
+          const cls = `tr-${sl.transition}`;
+          host.classList.add(cls);
+          host.addEventListener('animationend', () => host.classList.remove(cls), { once: true });
+        }
+        break;
+      }
       case 'previewAnims': {
         const cv = mountOf(file).querySelector('.ppt-slide-canvas');
         if (cv) {
@@ -1311,7 +1351,18 @@
     const bgInp = container.querySelector('#p-bg-color');
     if (bgInp) bgInp.onchange = () => { use(file); const s = currentSlide(file); s.bg = bgInp.value; s.bgGrad = ''; s.bgImage = ''; commitChange(file); A().render(); };
     container.querySelectorAll('[data-p-aspect]').forEach((b) => { b.onclick = () => { use(file); file.pptData.aspect = b.dataset.pAspect; commitChange(file); A().render(); }; });
-    container.querySelectorAll('[data-p-tr]').forEach((b) => { b.onclick = () => { use(file); currentSlide(file).transition = b.dataset.pTr; commitChange(file); A().render(); }; });
+    container.querySelectorAll('[data-p-tr]').forEach((b) => {
+      b.onclick = () => {
+        use(file);
+        const nextTr = b.dataset.pTr;
+        currentSlide(file).transition = nextTr;
+        commitChange(file);
+        A().render();
+        if (nextTr && nextTr !== 'none') {
+          requestAnimationFrame(() => runAction('previewTr', file));
+        }
+      };
+    });
     const durSel = container.querySelector('#p-tr-dur');
     if (durSel) durSel.onchange = () => { use(file); currentSlide(file).duration = Number(durSel.value); commitChange(file); };
     container.querySelectorAll('[data-p-anim]').forEach((b) => { b.onclick = () => { use(file); if (sel) { sel.anim = b.dataset.pAnim; commitChange(file); A().render(); } }; });

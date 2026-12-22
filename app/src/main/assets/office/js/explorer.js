@@ -56,6 +56,7 @@
     const low = q.toLowerCase();
     if ((file.title || '').toLowerCase().includes(low)) return true;
     if (file.type === 'word' && file.wordData && S().stripTags(file.wordData.html).toLowerCase().includes(low)) return true;
+    if (file.type === 'pdf' && file.pdfData && (file.pdfData.textPreview || '').toLowerCase().includes(low)) return true;
     if (file.type === 'ppt' && file.pptData && Array.isArray(file.pptData.slides)) {
       for (const sl of file.pptData.slides) {
         if ((sl.notes || '').toLowerCase().includes(low)) return true;
@@ -85,6 +86,16 @@
       const txt = S().stripTags((file.wordData && file.wordData.html) || '').slice(0, 180) || 'Tài liệu trống...';
       return `<div class="tile-doc-mini"><div style="font-weight:700;color:#185ABD;font-size:6px;margin-bottom:3px;border-bottom:1px solid #DBEAFE;padding-bottom:2px;">${S().escHtml(file.title)}</div><div>${S().escHtml(txt)}</div></div>`;
     }
+    if (file.type === 'pdf') {
+      const pd = file.pdfData || S().defaultPdfData();
+      const snip = (pd.textPreview || file.title || '').slice(0, 140);
+      return `<div class="tile-doc-mini" style="border-top:4px solid #B91C1C;">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-weight:700;color:#B91C1C;font-size:6.5px;margin-bottom:3px;border-bottom:1px solid #FECACA;padding-bottom:2px;">
+          <span>PDF</span><span>${pd.pageCount || 1} trang</span>
+        </div>
+        <div style="color:#334155;">${S().escHtml(snip)}</div>
+      </div>`;
+    }
     const sl = file.pptData && file.pptData.slides && file.pptData.slides[0];
     const bg = (sl && (sl.bgGrad || sl.bg)) || '#FFFFFF';
     const headline = sl && sl.elements ? (sl.elements.find((e) => e.type === 'text' && e.text) || {}).text || file.title : file.title;
@@ -100,6 +111,7 @@
     const activeFiles = ws.files.filter((f) => !f.isTrashed);
     const wordCount = activeFiles.filter((f) => f.type === 'word').length;
     const pptCount = activeFiles.filter((f) => f.type === 'ppt').length;
+    const pdfCount = activeFiles.filter((f) => f.type === 'pdf').length;
     const starCount = activeFiles.filter((f) => f.starred).length;
     const trashCount = ws.files.filter((f) => f.isTrashed).length + ws.folders.filter((f) => f.isTrashed).length;
     const totalTpl = S().WORD_TEMPLATES.length + S().PPT_TEMPLATES.length;
@@ -119,6 +131,7 @@
         <div class="hub-nav-sep"></div>
         ${navBtn('word', 'wordBadge', 'Microsoft Word', wordCount)}
         ${navBtn('ppt', 'pptBadge', 'PowerPoint', pptCount)}
+        ${navBtn('pdf', 'pdfBadge', 'Tài liệu PDF', pdfCount)}
         <div class="hub-nav-sep"></div>
         ${navBtn('starred', 'star', 'Đã gắn sao', starCount)}
         ${navBtn('trash', 'trash', 'Thùng rác', trashCount)}
@@ -197,6 +210,8 @@
       files = ws.files.filter((f) => !f.isTrashed && f.type === 'word' && matchesSearch(f, q));
     } else if (state.section === 'ppt') {
       files = ws.files.filter((f) => !f.isTrashed && f.type === 'ppt' && matchesSearch(f, q));
+    } else if (state.section === 'pdf') {
+      files = ws.files.filter((f) => !f.isTrashed && f.type === 'pdf' && matchesSearch(f, q));
     } else if (state.section === 'starred') {
       files = ws.files.filter((f) => !f.isTrashed && f.starred && matchesSearch(f, q));
     } else if (isTag) {
@@ -214,14 +229,14 @@
     const heroHtml = isHome && !q ? `
       <div class="hub-hero">
         <div style="z-index:1;">
-          <h2>${greetingText()} Sẵn sàng làm việc cùng Office PC 4.0</h2>
-          <p>Soạn thảo Docs (LaTeX, Typewriter, Gemini AI), trình chiếu Slides (Smart Guides, AI Dàn ý), Split View &amp; Bút cảm ứng chuẩn PC trên tablet.</p>
+          <h2>${greetingText()} Sẵn sàng làm việc cùng Office PC 4.1</h2>
+          <p>Soạn thảo Docs (mở sạch .docx), trình chiếu Slides (Smart Guides), xem &amp; viết bút S-Pen trực tiếp lên PDF chuẩn PC.</p>
         </div>
         <div class="hub-hero-stats">
           <div class="hero-stat"><strong>${activeAll.length}</strong><span>Tất cả tệp</span></div>
           <div class="hero-stat"><strong>${activeAll.filter((f) => f.type === 'word').length}</strong><span>Word</span></div>
           <div class="hero-stat"><strong>${activeAll.filter((f) => f.type === 'ppt').length}</strong><span>PowerPoint</span></div>
-          <div class="hero-stat"><strong>${activeAll.filter((f) => f.starred).length}</strong><span>Gắn sao</span></div>
+          <div class="hero-stat"><strong>${activeAll.filter((f) => f.type === 'pdf').length}</strong><span>PDF</span></div>
         </div>
       </div>` : '';
 
@@ -238,6 +253,7 @@
       files: 'Quản lý tệp (File Explorer)',
       word: 'Tài liệu Microsoft Word',
       ppt: 'Bản trình chiếu PowerPoint',
+      pdf: 'Tài liệu PDF & Chú thích S-Pen',
       starred: 'Tài liệu đã gắn sao',
       trash: 'Thùng rác (Recycle Bin)'
     };
@@ -287,9 +303,9 @@
         </tr></thead><tbody>
         ${sortedFiles.map((f) => `<tr class="${state.selectedIds.has(f.id) ? 'selected' : ''}" data-ctx-file="${f.id}">
           <td><input type="checkbox" data-chk-file="${f.id}" ${state.selectedIds.has(f.id) ? 'checked' : ''}></td>
-          <td><div class="file-cell-name" data-open-file="${f.id}">${window.icon(f.type === 'word' ? 'wordBadge' : 'pptBadge', 22)}<span>${S().escHtml(f.title)}</span>${f.pin ? window.icon('lock', 13) : ''}</div></td>
+          <td><div class="file-cell-name" data-open-file="${f.id}">${window.icon(S().fileBadgeIcon(f.type), 22)}<span>${S().escHtml(f.title)}</span>${f.pin ? window.icon('lock', 13) : ''}</div></td>
           <td>${renderTagPill(f.tag)}</td>
-          <td>${f.type === 'word' ? 'Word (.doc)' : 'PowerPoint'}</td>
+          <td>${f.type === 'word' ? 'Word (.doc)' : f.type === 'pdf' ? 'Tài liệu PDF (.pdf)' : 'PowerPoint'}</td>
           <td style="color:var(--text-muted);">${S().escHtml(folderName(ws, f.folderId))}</td>
           <td style="color:var(--text-muted);">${S().formatDate(f.updatedAt)}</td>
           <td style="color:var(--text-muted);">${S().formatBytes(f._size)}</td>
@@ -310,7 +326,7 @@
               <button class="icon-act tile-more" data-file-more="${f.id}">${window.icon('more', 16)}</button>
             </div>
             <div class="tile-meta">
-              <div class="tile-title">${window.icon(f.type === 'word' ? 'wordBadge' : 'pptBadge', 18)}<span>${S().escHtml(f.title)}</span></div>
+              <div class="tile-title">${window.icon(S().fileBadgeIcon(f.type), 18)}<span>${S().escHtml(f.title)}</span></div>
               <div class="tile-sub">
                 <span>${S().formatDate(f.updatedAt)}</span>
                 <div style="display:flex;align-items:center;gap:4px;">
@@ -363,7 +379,7 @@
       { sep: true },
       { label: 'Xóa vĩnh viễn', icon: 'trash', danger: true, action: () => A().deleteFilePermanently(file.id) }
     ] : [
-      { label: 'Mở tài liệu', icon: file.type === 'word' ? 'wordBadge' : 'pptBadge', action: () => A().openFile(file.id) },
+      { label: 'Mở tài liệu', icon: S().fileBadgeIcon(file.type), action: () => A().openFile(file.id) },
       { label: 'Xem nhanh (Quick Preview)', icon: 'eye', action: () => A().quickPreviewFile(file.id) },
       { label: file.starred ? 'Bỏ gắn sao' : 'Gắn sao yêu thích', icon: file.starred ? 'starFill' : 'star', action: () => A().toggleStar(file.id) },
       { label: 'Gắn thẻ màu phân loại...', icon: 'tag', action: () => A().promptSetTag(file.id) },
@@ -374,8 +390,15 @@
       { label: 'Lịch sử phiên bản', icon: 'history', action: () => A().openVersionHistory(file.id) },
       { label: file.pin ? 'Đổi / Gỡ mật khẩu PIN' : 'Đặt mật khẩu khóa tệp (PIN)', icon: file.pin ? 'unlock' : 'lock', action: () => A().promptSetPin(file.id) },
       { sep: true },
-      { label: file.type === 'word' ? 'Xuất Word (.doc)' : 'Xuất trình chiếu (.html)', icon: 'export', action: () => A().exportDocNative(file.id, file.type === 'word' ? 'doc' : 'html') },
-      { label: 'In / Xuất PDF', icon: 'pdf', action: () => A().printDocById(file.id) },
+      ...(file.type === 'pdf'
+        ? [
+            { label: 'Lưu tệp PDF gốc', icon: 'export', action: () => A().exportDocNative(file.id, 'pdf') },
+            { label: 'In / Xuất PDF kèm chú thích', icon: 'pdf', action: () => A().printDocById(file.id) }
+          ]
+        : [
+            { label: file.type === 'word' ? 'Xuất Word (.doc)' : 'Xuất trình chiếu (.html)', icon: 'export', action: () => A().exportDocNative(file.id, file.type === 'word' ? 'doc' : 'html') },
+            { label: 'In / Xuất PDF', icon: 'pdf', action: () => A().printDocById(file.id) }
+          ]),
       { label: 'Chia sẻ qua ứng dụng khác', icon: 'share', action: () => A().shareDocById(file.id) },
       { sep: true },
       { label: 'Chuyển vào Thùng rác', icon: 'trash', danger: true, action: () => A().trashFiles([file.id]) }

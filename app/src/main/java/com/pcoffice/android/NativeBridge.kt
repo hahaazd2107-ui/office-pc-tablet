@@ -367,6 +367,94 @@ class NativeBridge(
         }
     }
 
+    private fun resolveSafeBlob(blobName: String): File? {
+        if (blobName.isBlank()) return null
+        val safeBase = File(blobName).name
+        if (safeBase.isBlank() || safeBase == "." || safeBase == "..") return null
+        return File(activity.blobsDir, safeBase)
+    }
+
+    @JavascriptInterface
+    fun deleteBlobFile(blobName: String): Boolean {
+        return try {
+            val f = resolveSafeBlob(blobName) ?: return false
+            if (f.exists()) f.delete() else false
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    @JavascriptInterface
+    fun cloneBlobFile(srcBlobName: String): String {
+        return try {
+            val src = resolveSafeBlob(srcBlobName) ?: return ""
+            if (!src.exists()) return ""
+            val dstName = "blob_${System.currentTimeMillis()}_${(1000..9999).random()}.bin"
+            val dst = File(activity.blobsDir, dstName)
+            src.copyTo(dst, overwrite = true)
+            dstName
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    @JavascriptInterface
+    fun exportBlobToDevice(blobName: String, exportFileName: String, mimeType: String) {
+        val src = resolveSafeBlob(blobName)
+        if (src == null || !src.exists()) {
+            showToast("Không tìm thấy tệp gốc để xuất.")
+            return
+        }
+        Thread {
+            try {
+                val bytes = src.readBytes()
+                activity.runOnUiThread {
+                    activity.launchExportDocument(exportFileName, mimeType, bytes)
+                }
+            } catch (e: Exception) {
+                showToast("Lỗi đọc tệp gốc: ${e.message}")
+            }
+        }.start()
+    }
+
+    @JavascriptInterface
+    fun shareBlobFile(blobName: String, shareFileName: String, mimeType: String) {
+        val src = resolveSafeBlob(blobName)
+        if (src == null || !src.exists()) {
+            showToast("Không tìm thấy tệp gốc để chia sẻ.")
+            return
+        }
+        Thread {
+            try {
+                val safeName = shareFileName.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "document.pdf" }
+                val sharedDir = File(activity.cacheDir, "shared")
+                if (!sharedDir.exists()) sharedDir.mkdirs()
+                val outFile = File(sharedDir, safeName)
+                src.copyTo(outFile, overwrite = true)
+                activity.runOnUiThread {
+                    try {
+                        val uri = FileProvider.getUriForFile(
+                            activity,
+                            "com.pcoffice.android.fileprovider",
+                            outFile
+                        )
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = mimeType.ifBlank { "application/pdf" }
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            putExtra(Intent.EXTRA_SUBJECT, safeName)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        activity.startActivity(Intent.createChooser(shareIntent, "Chia sẻ $safeName"))
+                    } catch (e: Exception) {
+                        Toast.makeText(activity, "Không thể chia sẻ tệp: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            } catch (e: Exception) {
+                showToast("Không thể chuẩn bị tệp chia sẻ: ${e.message}")
+            }
+        }.start()
+    }
+
     @JavascriptInterface
     fun showToast(msg: String) {
         activity.runOnUiThread {

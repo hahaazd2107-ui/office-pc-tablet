@@ -89,14 +89,28 @@
     setTimeout(() => el.remove(), 2800);
   }
 
+  function editorFor(file) {
+    if (!file) return null;
+    if (file.type === 'word') return window.OfficeWord;
+    if (file.type === 'pdf') return window.OfficePDF;
+    return window.OfficePPT;
+  }
+
+  function typeLabelShort(type) {
+    if (type === 'word') return 'Docs';
+    if (type === 'pdf') return 'PDF';
+    return 'Slides';
+  }
+
   function updateThemeAccent(file) {
-    document.body.classList.remove('mode-hub', 'mode-word', 'mode-ppt', 'ui-light', 'ui-dark', 'ui-colorful', 'ui-sepia');
+    document.body.classList.remove('mode-hub', 'mode-word', 'mode-ppt', 'mode-pdf', 'ui-light', 'ui-dark', 'ui-colorful', 'ui-sepia');
     const uiTheme = ws.uiTheme || 'colorful';
     document.body.classList.add('ui-' + uiTheme);
 
     let statusHex = '#0F6CBD';
     if (!file) document.body.classList.add('mode-hub');
     else if (file.type === 'word') { document.body.classList.add('mode-word'); statusHex = '#185ABD'; }
+    else if (file.type === 'pdf') { document.body.classList.add('mode-pdf'); statusHex = '#B91C1C'; }
     else { document.body.classList.add('mode-ppt'); statusHex = '#C43E1C'; }
 
     if (uiTheme === 'dark') statusHex = '#14171D';
@@ -218,8 +232,7 @@
     const ribbonHost = document.getElementById('shared-ribbon-host');
     const mount = activeMountEl();
     if (ribbonHost && mount && f) {
-      if (f.type === 'word') window.OfficeWord.mountRibbon(ribbonHost, mount, f);
-      else window.OfficePPT.mountRibbon(ribbonHost, mount, f);
+      editorFor(f).mountRibbon(ribbonHost, mount, f);
     }
   }
 
@@ -450,10 +463,9 @@
         { label: `Lịch sử phiên bản & Tua lại mốc sửa (${(f.versions || []).length})`, group: 'An toàn', icon: 'history', keywords: 'version history lich su tua lai', act: () => openVersionHistory(f.id) },
         { label: 'Đóng tab tài liệu hiện tại', group: 'Workspace', icon: 'close', shortcut: 'Ctrl+W', keywords: 'close dong tab', act: () => closeTab(f.id) }
       );
-      if (f.type === 'word' && window.OfficeWord.getCommands) {
-        cmds.push(...window.OfficeWord.getCommands(f, mount));
-      } else if (f.type === 'ppt' && window.OfficePPT.getCommands) {
-        cmds.push(...window.OfficePPT.getCommands(f, mount));
+      const activeEd = editorFor(f);
+      if (activeEd && activeEd.getCommands) {
+        cmds.push(...activeEd.getCommands(f, mount));
       }
     }
     return cmds;
@@ -492,7 +504,7 @@
           const isActive = ws.activeTab === f.id || (isSplit && ws.splitView.rightTabId === f.id);
           return `
           <div class="doc-tab ${isActive ? 'active' : ''}" data-tab="${f.id}" title="${S().escHtml(f.title)} (Chuột phải để chia đôi màn hình)">
-            ${window.icon(f.type === 'word' ? 'wordBadge' : 'pptBadge', 15)}
+            ${window.icon(S().fileBadgeIcon(f.type), 15)}
             <span class="doc-tab-title">${S().escHtml(f.title)}</span>
             <button class="doc-tab-close" data-close-tab="${f.id}">${window.icon('close', 11)}</button>
           </div>`;
@@ -520,15 +532,11 @@
     };
     bar.querySelector('#qat-undo').onclick = () => {
       if (!file) return;
-      const m = activeMountEl();
-      if (file.type === 'word') window.OfficeWord.undo(file, m);
-      else window.OfficePPT.undo(file, m);
+      editorFor(file).undo(file, activeMountEl());
     };
     bar.querySelector('#qat-redo').onclick = () => {
       if (!file) return;
-      const m = activeMountEl();
-      if (file.type === 'word') window.OfficeWord.redo(file, m);
-      else window.OfficePPT.redo(file, m);
+      editorFor(file).redo(file, activeMountEl());
     };
     bar.querySelector('#qat-pdf').onclick = () => { if (file) printDocById(file.id); };
     bar.querySelector('#tb-cmd-btn').onclick = () => window.OfficeCommandPalette.toggle(buildCommandPaletteList);
@@ -583,7 +591,7 @@
       const cnt = ws.files.filter((f) => !f.isTrashed).length;
       const fld = ws.folders.filter((f) => !f.isTrashed).length;
       sb.innerHTML = `
-        <div class="status-left"><span>Office PC 4.0 Workstation</span><span>•</span><span>${fld} thư mục, ${cnt} tệp</span></div>
+        <div class="status-left"><span>Office PC 4.1 Workstation</span><span>•</span><span>${fld} thư mục, ${cnt} tệp</span></div>
         <div class="status-right">
           <button class="status-btn" id="sb-ai-quick">${window.icon('ai', 12)} ${S().escHtml(aiLabel)}</button>
           <button class="status-btn" id="sb-theme-quick">${window.icon('theme', 12)} Giao diện</button>
@@ -593,16 +601,20 @@
       return;
     }
 
-    const mount = activeMountEl();
-    const z = file.type === 'word'
-      ? window.OfficeWord.getZoom(file)
-      : window.OfficePPT.getZoom(file);
+    const ed = editorFor(file);
+    const z = ed.getZoom(file);
 
-    const modes = file.type === 'word'
-      ? `<button class="status-btn ${window.OfficeWord.isTypewriter(file) ? 'active' : ''}" id="sb-m-tw" title="Focus / Typewriter Mode (Ctrl+Shift+F)">${window.icon('typewriter', 13)} Typewriter</button>
-         <button class="status-btn" id="sb-m-split" title="Split View (Ctrl+\\)">${window.icon('split', 13)} Chia đôi</button>`
-      : `<button class="status-btn" id="sb-m-split" title="Split View (Ctrl+\\)">${window.icon('split', 13)} Chia đôi</button>
+    let modes = '';
+    if (file.type === 'word') {
+      modes = `<button class="status-btn ${window.OfficeWord.isTypewriter(file) ? 'active' : ''}" id="sb-m-tw" title="Focus / Typewriter Mode (Ctrl+Shift+F)">${window.icon('typewriter', 13)} Typewriter</button>
+         <button class="status-btn" id="sb-m-split" title="Split View (Ctrl+\\)">${window.icon('split', 13)} Chia đôi</button>`;
+    } else if (file.type === 'pdf') {
+      modes = `<button class="status-btn ${Ink().toolConfig.enabled ? 'active' : ''}" id="sb-m-ink" title="Bút cảm ứng S-Pen (Alt+I)">${window.icon('stylus', 13)} Bút S-Pen</button>
+         <button class="status-btn" id="sb-m-split" title="Split View (Ctrl+\\)">${window.icon('split', 13)} Chia đôi</button>`;
+    } else {
+      modes = `<button class="status-btn" id="sb-m-split" title="Split View (Ctrl+\\)">${window.icon('split', 13)} Chia đôi</button>
          <button class="status-btn" id="sb-m-play" title="Trình chiếu (Shift+F5)">${window.icon('play', 12)} Trình chiếu</button>`;
+    }
 
     sb.innerHTML = `
       <div class="status-left">
@@ -618,22 +630,19 @@
         <button class="status-btn" id="sb-zoom-reset">${z}%</button>
       </div>`;
 
-    if (file.type === 'word') window.OfficeWord.updateStatsBar(file);
-    else window.OfficePPT.updateStatsBar(file);
+    ed.updateStatsBar(file);
 
     sb.querySelector('#sb-ai-quick').onclick = openAiSettingsModal;
     const setZ = (val) => {
       const nv = Math.max(50, Math.min(200, val));
-      const m = activeMountEl();
-      if (file.type === 'word') window.OfficeWord.setZoom(nv, file, m);
-      else window.OfficePPT.setZoom(nv, file, m);
+      ed.setZoom(nv, file, activeMountEl());
       const zr = sb.querySelector('#sb-zoom-reset');
       const zs = sb.querySelector('#sb-zoom-slider');
       if (zr) zr.textContent = nv + '%';
       if (zs) zs.value = String(nv);
     };
-    sb.querySelector('#sb-zoom-minus').onclick = () => setZ((file.type === 'word' ? window.OfficeWord.getZoom(file) : window.OfficePPT.getZoom(file)) - 10);
-    sb.querySelector('#sb-zoom-plus').onclick = () => setZ((file.type === 'word' ? window.OfficeWord.getZoom(file) : window.OfficePPT.getZoom(file)) + 10);
+    sb.querySelector('#sb-zoom-minus').onclick = () => setZ(ed.getZoom(file) - 10);
+    sb.querySelector('#sb-zoom-plus').onclick = () => setZ(ed.getZoom(file) + 10);
     sb.querySelector('#sb-zoom-reset').onclick = () => setZ(100);
     sb.querySelector('#sb-zoom-slider').oninput = (e) => setZ(Number(e.target.value));
 
@@ -641,6 +650,8 @@
     if (spBtn) spBtn.onclick = () => toggleSplitView();
     if (file.type === 'word') {
       sb.querySelector('#sb-m-tw').onclick = () => window.OfficeWord.runAction('toggleTypewriter', file, activeMountEl());
+    } else if (file.type === 'pdf') {
+      sb.querySelector('#sb-m-ink').onclick = toggleInkLayer;
     } else {
       sb.querySelector('#sb-m-play').onclick = () => window.OfficePPT.runAction('playCur', file, activeMountEl());
     }
@@ -651,8 +662,11 @@
     if (!mountEl || !file) return;
     mountEl.dataset.fileId = file.id;
     mountEl.dataset.paneId = paneId;
+    delete mountEl.dataset.pptPane;
     if (file.type === 'word') {
       window.OfficeWord.render(mountEl, file, { paneId, ribbonHost });
+    } else if (file.type === 'pdf') {
+      window.OfficePDF.render(mountEl, file, { paneId, ribbonHost });
     } else {
       mountEl.dataset.pptPane = '1';
       window.OfficePPT.render(mountEl, file, { paneId, ribbonHost });
@@ -688,7 +702,7 @@
               <span class="pane-focus-dot"></span>
               <span>Khung Trái:</span>
               <select class="pane-doc-select" id="split-sel-left">
-                ${availableDocs.map((d) => `<option value="${d.id}" ${d.id === lf.id ? 'selected' : ''}>[${d.type === 'word' ? 'Docs' : 'Slides'}] ${S().escHtml(d.title)}</option>`).join('')}
+                ${availableDocs.map((d) => `<option value="${d.id}" ${d.id === lf.id ? 'selected' : ''}>[${typeLabelShort(d.type)}] ${S().escHtml(d.title)}</option>`).join('')}
               </select>
               <span style="margin-left:auto;font-size:10.5px;color:var(--text-muted);">Alt+1</span>
             </div>
@@ -702,7 +716,7 @@
               <span class="pane-focus-dot"></span>
               <span>Khung Phải:</span>
               <select class="pane-doc-select" id="split-sel-right">
-                ${availableDocs.map((d) => `<option value="${d.id}" ${d.id === rf.id ? 'selected' : ''}>[${d.type === 'word' ? 'Docs' : 'Slides'}] ${S().escHtml(d.title)}</option>`).join('')}
+                ${availableDocs.map((d) => `<option value="${d.id}" ${d.id === rf.id ? 'selected' : ''}>[${typeLabelShort(d.type)}] ${S().escHtml(d.title)}</option>`).join('')}
               </select>
               <button class="icon-act" style="margin-left:auto;width:24px;height:24px;" id="split-swap-btn" title="Đổi vị trí 2 khung">${window.icon('swap', 14)}</button>
               <button class="icon-act" style="width:24px;height:24px;" id="split-close-btn" title="Đóng Split View (Ctrl+\\)">${window.icon('close', 13)}</button>
@@ -820,7 +834,12 @@
             if (!v) return;
             S().recordAutoVersion(f, 'Trước khi tua lại', true);
             if (f.type === 'word') f.wordData = JSON.parse(JSON.stringify(v.snapshot));
-            else f.pptData = JSON.parse(JSON.stringify(v.snapshot));
+            else if (f.type === 'pdf') {
+              f.pdfData = S().defaultPdfData(Object.assign({}, f.pdfData, {
+                pageInk: JSON.parse(JSON.stringify((v.snapshot && v.snapshot.pageInk) || {})),
+                inkVisible: !v.snapshot || v.snapshot.inkVisible !== false
+              }));
+            } else f.pptData = JSON.parse(JSON.stringify(v.snapshot));
             f.updatedAt = Date.now(); scheduleSave(); close(); render(); toast('Đã tua lại mốc: ' + v.label);
           };
         });
@@ -872,6 +891,17 @@
     let previewHtml = '';
     if (f.type === 'word') {
       previewHtml = `<div style="background:#FFFFFF;color:#111827;padding:18px;border-radius:8px;border:1px solid var(--border);max-height:55vh;overflow-y:auto;font-family:'Times New Roman',serif;font-size:13pt;line-height:1.5;">${(f.wordData && f.wordData.html) || ''}</div>`;
+    } else if (f.type === 'pdf') {
+      const pd = f.pdfData || S().defaultPdfData();
+      const inkCnt = Object.values(pd.pageInk || {}).reduce((sum, arr) => sum + (Array.isArray(arr) ? arr.length : 0), 0);
+      previewHtml = `<div style="display:flex;gap:14px;align-items:flex-start;padding:18px;border-radius:10px;border:1px solid var(--border);background:var(--bg-chrome);">
+        ${window.icon('pdfBadge', 56)}
+        <div style="flex:1;line-height:1.6;">
+          <div style="font-size:16px;font-weight:700;">${S().escHtml(f.title)}.pdf</div>
+          <div style="font-size:12.5px;color:var(--text-secondary);"><b>${pd.pageCount || 1}</b> trang • <b>${S().formatBytes(pd.byteSize || 0)}</b> • <b>${inkCnt}</b> nét chú thích bút cảm ứng</div>
+          ${pd.textPreview ? `<div style="margin-top:8px;padding:10px;border-radius:7px;background:#FFFFFF;color:#1E293B;font-size:12.5px;border:1px solid var(--border-light);">${S().escHtml(pd.textPreview)}…</div>` : `<div style="margin-top:8px;font-size:12px;color:var(--text-muted);">Mở bằng PDF Viewer để xem sắc nét, phóng to và viết chú thích S-Pen.</div>`}
+        </div>
+      </div>`;
     } else {
       const sl = f.pptData && f.pptData.slides && f.pptData.slides[0];
       const dims = f.pptData && f.pptData.aspect === '4:3' ? { w: 960, h: 720 } : { w: 960, h: 540 };
@@ -887,7 +917,7 @@
           <button type="button" class="btn btn-sm" id="qp-open-split">${window.icon('split', 14)} Mở sang khung bên phải (Split View)</button>
         </div>
       `,
-      confirmText: 'Mở chỉnh sửa',
+      confirmText: f.type === 'pdf' ? 'Mở PDF Viewer' : 'Mở chỉnh sửa',
       onOpen: (box, close) => {
         box.querySelector('#qp-open-split').onclick = () => { close(); toggleSplitView(f.id); };
       },
@@ -907,12 +937,13 @@
     let bodyHtml = '';
     if (backstageTab === 'info' && file) {
       const sz = S().formatBytes(S().estimateFileSize(file));
+      const kindLabel = file.type === 'word' ? 'Soạn thảo Docs (.doc)' : file.type === 'pdf' ? 'Tài liệu PDF (.pdf)' : 'Trình chiếu Slides';
       bodyHtml = `
         <h2 class="bs-heading">Thông tin tài liệu</h2>
         <div class="bs-card">
           <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">
-            ${window.icon(file.type === 'word' ? 'wordBadge' : 'pptBadge', 46)}
-            <div><div style="font-size:19px;font-weight:700;">${S().escHtml(file.title)}</div><div style="font-size:12.5px;color:var(--text-muted);">${file.type === 'word' ? 'Soạn thảo Docs (.doc)' : 'Trình chiếu Slides'} • ${sz}</div></div>
+            ${window.icon(S().fileBadgeIcon(file.type), 46)}
+            <div><div style="font-size:19px;font-weight:700;">${S().escHtml(file.title)}</div><div style="font-size:12.5px;color:var(--text-muted);">${kindLabel} • ${sz}</div></div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="btn" id="bs-rename">${window.icon('edit', 15)} Đổi tên</button>
@@ -926,7 +957,7 @@
         <div class="bs-card" style="font-size:13px;line-height:1.9;">
           <div><strong>Ngày tạo:</strong> ${S().formatDate(file.createdAt)}</div>
           <div><strong>Sửa gần nhất:</strong> ${S().formatDate(file.updatedAt)}</div>
-          <div><strong>Phiên bản:</strong> Office PC v4.0.0 — 13-inch Tablet Workstation (Local-First + Gemini AI)</div>
+          <div><strong>Phiên bản:</strong> Office PC v4.1.0 — 13-inch Tablet Workstation (Docs, Slides, PDF Viewer &amp; Gemini AI)</div>
         </div>`;
     } else if (backstageTab === 'export' && file) {
       bodyHtml = `<h2 class="bs-heading">Xuất tệp &amp; Chia sẻ</h2>
@@ -936,7 +967,9 @@
             ? `<button class="quick-card" id="bs-exp-doc">${window.icon('wordBadge', 32)}<div class="quick-card-text"><strong>Tệp Word (.doc)</strong><span>Mở được trên Microsoft Word PC</span></div></button>
                <button class="quick-card" id="bs-exp-html">${window.icon('webMode', 32)}<div class="quick-card-text"><strong>Trang web (.html)</strong><span>Giữ nguyên bảng, ảnh, LaTeX</span></div></button>
                <button class="quick-card" id="bs-exp-txt">${window.icon('pageMode', 32)}<div class="quick-card-text"><strong>Văn bản thuần (.txt)</strong><span>Chỉ lấy chữ</span></div></button>`
-            : `<button class="quick-card" id="bs-exp-html">${window.icon('pptBadge', 32)}<div class="quick-card-text"><strong>Trình chiếu Web (.html)</strong><span>Chạy trên mọi trình duyệt PC</span></div></button>`}
+            : file.type === 'pdf'
+              ? `<button class="quick-card" id="bs-exp-orig-pdf">${window.icon('pdfBadge', 32)}<div class="quick-card-text"><strong>Lưu tệp PDF gốc</strong><span>Xuất nguyên bản .pdf ra máy tính bảng</span></div></button>`
+              : `<button class="quick-card" id="bs-exp-html">${window.icon('pptBadge', 32)}<div class="quick-card-text"><strong>Trình chiếu Web (.html)</strong><span>Chạy trên mọi trình duyệt PC</span></div></button>`}
           <button class="quick-card" id="bs-exp-share">${window.icon('share', 32)}<div class="quick-card-text"><strong>Chia sẻ ngay</strong><span>Gửi qua Zalo, Gmail, Drive...</span></div></button>
         </div>`;
     } else if (backstageTab === 'theme') {
@@ -1004,6 +1037,7 @@
       bind('#bs-pin', () => { closeBackstage(); promptSetPin(file.id); });
       bind('#bs-ver', () => { closeBackstage(); openVersionHistory(file.id); });
       bind('#bs-exp-pdf', () => { closeBackstage(); printDocById(file.id); });
+      bind('#bs-exp-orig-pdf', () => exportDocNative(file.id, 'pdf'));
       bind('#bs-exp-doc', () => exportDocNative(file.id, 'doc'));
       bind('#bs-exp-html', () => exportDocNative(file.id, 'html'));
       bind('#bs-exp-txt', () => exportDocNative(file.id, 'txt'));
@@ -1119,9 +1153,36 @@
     const f = ws.files.find((x) => x.id === id); if (!f) return;
     showModal({ title: 'Đổi tên tệp', body: `<div class="form-row"><label>Tên tệp mới</label><input id="ren-f-inp" value="${S().escHtml(f.title)}"></div>`, confirmText: 'Lưu', onConfirm: () => { const v = (document.getElementById('ren-f-inp').value || '').trim(); if (v) { f.title = v; f.updatedAt = Date.now(); scheduleSave(); render(); } } });
   }
-  function duplicateFile(id) {
+  function cleanupFileBlobs(f) {
+    if (!f || f.type !== 'pdf' || !f.pdfData) return;
+    if (f.pdfData.blobName && S().hasNative() && window.NativeOffice.deleteBlobFile) {
+      try { window.NativeOffice.deleteBlobFile(f.pdfData.blobName); } catch (_) {}
+    }
+    if (f.pdfData.browserBlobId && S().deleteBrowserBlob) {
+      S().deleteBrowserBlob(f.pdfData.browserBlobId).catch(() => {});
+    }
+  }
+
+  async function duplicateFile(id) {
     const f = ws.files.find((x) => x.id === id); if (!f) return;
-    const copy = JSON.parse(JSON.stringify(f)); copy.id = S().uid(f.type === 'word' ? 'doc' : 'ppt'); copy.title = f.title + ' (Bản sao)'; copy.createdAt = Date.now(); copy.updatedAt = Date.now();
+    const copy = JSON.parse(JSON.stringify(f));
+    copy.id = S().uid(f.type === 'word' ? 'doc' : f.type === 'pdf' ? 'pdf' : 'ppt');
+    copy.title = f.title + ' (Bản sao)';
+    copy.createdAt = Date.now();
+    copy.updatedAt = Date.now();
+    if (f.type === 'pdf' && copy.pdfData) {
+      if (copy.pdfData.blobName && S().hasNative() && window.NativeOffice.cloneBlobFile) {
+        const nb = window.NativeOffice.cloneBlobFile(copy.pdfData.blobName);
+        if (nb) {
+          copy.pdfData.blobName = nb;
+          copy.pdfData.blobUrl = 'https://appassets.androidplatform.net/blobs/' + nb;
+        }
+      } else if (copy.pdfData.browserBlobId && S().cloneBrowserBlob) {
+        const nid = S().uid('pdfblob');
+        await S().cloneBrowserBlob(copy.pdfData.browserBlobId, nid);
+        copy.pdfData.browserBlobId = nid;
+      }
+    }
     ws.files.unshift(copy); scheduleSave(); render(); toast('Đã nhân bản tệp.');
   }
   function toggleStar(id) { const f = ws.files.find((x) => x.id === id); if (f) { f.starred = !f.starred; scheduleSave(); render(); } }
@@ -1136,8 +1197,21 @@
   }
   function trashFiles(ids) { ids.forEach((id) => { const f = ws.files.find((x) => x.id === id); if (f) f.isTrashed = true; closeTab(id); }); scheduleSave(); render(); toast(`Đã chuyển ${ids.length} tệp vào Thùng rác.`); }
   function restoreFile(id) { const f = ws.files.find((x) => x.id === id); if (f) { f.isTrashed = false; scheduleSave(); render(); } }
-  function deleteFilePermanently(id, silent = false) { ws.files = ws.files.filter((x) => x.id !== id); ws.openTabs = ws.openTabs.filter((t) => t !== id); if (ws.activeTab === id) ws.activeTab = 'hub'; scheduleSave(); if (!silent) render(); }
-  function emptyTrash() { if (!confirm('Xóa vĩnh viễn toàn bộ Thùng rác?')) return; ws.files = ws.files.filter((f) => !f.isTrashed); ws.folders = ws.folders.filter((f) => !f.isTrashed); scheduleSave(); render(); toast('Đã dọn sạch Thùng rác.'); }
+  function deleteFilePermanently(id, silent = false) {
+    const victim = ws.files.find((x) => x.id === id);
+    cleanupFileBlobs(victim);
+    ws.files = ws.files.filter((x) => x.id !== id);
+    ws.openTabs = ws.openTabs.filter((t) => t !== id);
+    if (ws.activeTab === id) ws.activeTab = 'hub';
+    scheduleSave(); if (!silent) render();
+  }
+  function emptyTrash() {
+    if (!confirm('Xóa vĩnh viễn toàn bộ Thùng rác?')) return;
+    ws.files.filter((f) => f.isTrashed).forEach(cleanupFileBlobs);
+    ws.files = ws.files.filter((f) => !f.isTrashed);
+    ws.folders = ws.folders.filter((f) => !f.isTrashed);
+    scheduleSave(); render(); toast('Đã dọn sạch Thùng rác.');
+  }
 
   function safeName(title) { return (title || 'OfficeDocument').replace(/[\\/:*?"<>|]/g, '_'); }
   function exportDocNative(id, fmt) {
@@ -1146,6 +1220,16 @@
       if (fmt === 'doc') S().exportFile(safeName(f.title) + '.doc', 'application/msword', S().buildWordDocFile(f));
       else if (fmt === 'txt') S().exportFile(safeName(f.title) + '.txt', 'text/plain', S().buildWordTxtFile(f));
       else S().exportFile(safeName(f.title) + '.html', 'text/html', S().buildWordHtmlFile(f));
+    } else if (f.type === 'pdf') {
+      if (S().hasNative() && f.pdfData && f.pdfData.blobName && window.NativeOffice.exportBlobToDevice) {
+        window.NativeOffice.exportBlobToDevice(f.pdfData.blobName, safeName(f.title) + '.pdf', 'application/pdf');
+      } else {
+        S().loadPdfBytes(f).then((u8) => {
+          const blob = new Blob([u8], { type: 'application/pdf' });
+          const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = safeName(f.title) + '.pdf';
+          document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 200);
+        }).catch((err) => toast((err && err.message) || 'Không thể tải tệp PDF gốc.'));
+      }
     } else {
       S().exportFile(safeName(f.title) + '.html', 'text/html', S().buildPptHtmlFile(f, (sl) => window.OfficePPT.renderSlideInner(sl, false)));
     }
@@ -1153,38 +1237,70 @@
   function shareDocById(id) {
     const f = ws.files.find((x) => x.id === id); if (!f) return;
     if (f.type === 'word') S().shareFile(safeName(f.title) + '.doc', 'application/msword', S().buildWordDocFile(f));
-    else S().shareFile(safeName(f.title) + '.html', 'text/html', S().buildPptHtmlFile(f, (sl) => window.OfficePPT.renderSlideInner(sl, false)));
+    else if (f.type === 'pdf') {
+      if (S().hasNative() && f.pdfData && f.pdfData.blobName && window.NativeOffice.shareBlobFile) {
+        window.NativeOffice.shareBlobFile(f.pdfData.blobName, safeName(f.title) + '.pdf', 'application/pdf');
+      } else {
+        toast('Chia sẻ hệ thống hoạt động trên ứng dụng Android APK.');
+      }
+    } else S().shareFile(safeName(f.title) + '.html', 'text/html', S().buildPptHtmlFile(f, (sl) => window.OfficePPT.renderSlideInner(sl, false)));
   }
   function exportWorkspaceBackup() {
     S().exportFile('OfficePC-Backup-' + new Date().toISOString().slice(0, 10) + '.pcoffice', 'application/json', JSON.stringify({ ...ws, exportedAt: Date.now() }, null, 2));
   }
-  function importFromDevice() {
-    S().importFromDevice((name, content) => {
-      const low = (name || '').toLowerCase();
-      if (low.endsWith('.pcoffice') || low.endsWith('.json')) {
-        try {
-          const parsed = JSON.parse(content);
-          if (parsed && Array.isArray(parsed.files)) {
-            parsed.files.forEach((f) => { if (!ws.files.some((x) => x.id === f.id)) ws.files.push(f); });
-            (parsed.folders || []).forEach((fld) => { if (!ws.folders.some((x) => x.id === fld.id)) ws.folders.push(fld); });
-            scheduleSave(); render(); toast('Đã khôi phục sao lưu từ "' + name + '"'); return;
-          }
-        } catch (_) {}
-      }
-      const title = name.replace(/\.[^.]+$/, '') || 'Tài liệu nhập';
-      const isHtml = low.endsWith('.html') || low.endsWith('.htm') || low.endsWith('.doc') || /<html|<body|<p|<table/i.test(content);
-      const html = isHtml ? content.replace(/^[\s\S]*<body[^>]*>/i, '').replace(/<\/body>[\s\S]*$/i, '') : '<p>' + S().escHtml(content).replace(/\n/g, '</p><p>') + '</p>';
-      const doc = { id: S().uid('doc'), title, type: 'word', folderId: null, tag: '', starred: false, isTrashed: false, pin: '', versions: [], createdAt: Date.now(), updatedAt: Date.now(), wordData: S().defaultWordData(html) };
-      ws.files.unshift(doc); openFile(doc.id); toast('Đã mở tệp "' + title + '"');
-    });
+  function registerImportedWordFile({ title, html }) {
+    const folderId = (window.OfficeExplorer && window.OfficeExplorer.state.section === 'files')
+      ? (window.OfficeExplorer.state.currentFolderId || null) : null;
+    const now = Date.now();
+    const doc = {
+      id: S().uid('doc'), title: title || 'Tài liệu nhập', type: 'word',
+      folderId, tag: '', starred: false, isTrashed: false, pin: '',
+      versions: [], createdAt: now, updatedAt: now,
+      wordData: S().defaultWordData(html || '<p><br></p>')
+    };
+    ws.files.unshift(doc);
+    scheduleSave(doc);
+    openFile(doc.id);
+    toast('Đã mở tài liệu "' + doc.title + '"');
+    return doc;
   }
-  function printDocById(id) {
+  function registerImportedPdfFile({ title, pdfData }) {
+    const folderId = (window.OfficeExplorer && window.OfficeExplorer.state.section === 'files')
+      ? (window.OfficeExplorer.state.currentFolderId || null) : null;
+    const now = Date.now();
+    const doc = {
+      id: S().uid('pdf'), title: title || 'Tài liệu PDF', type: 'pdf',
+      folderId, tag: '', starred: false, isTrashed: false, pin: '',
+      versions: [], createdAt: now, updatedAt: now,
+      pdfData: S().defaultPdfData(pdfData || {})
+    };
+    ws.files.unshift(doc);
+    scheduleSave(doc);
+    openFile(doc.id);
+    toast('Đã mở PDF "' + doc.title + '" (' + (doc.pdfData.pageCount || 1) + ' trang)');
+    return doc;
+  }
+  function restoreWorkspaceBackupObject(parsed, fileName) {
+    if (!parsed || !Array.isArray(parsed.files)) return;
+    parsed.files.forEach((f) => { if (!ws.files.some((x) => x.id === f.id)) ws.files.push(f); });
+    (parsed.folders || []).forEach((fld) => { if (!ws.folders.some((x) => x.id === fld.id)) ws.folders.push(fld); });
+    scheduleSave(); render(); toast('Đã khôi phục sao lưu từ "' + (fileName || 'bản sao lưu') + '"');
+  }
+  function importFromDevice() {
+    window.OfficeFileDispatcher.openFilePicker();
+  }
+  async function printDocById(id) {
     const f = ws.files.find((x) => x.id === id); if (!f) return;
-    const stage = document.getElementById('print-stage');
-    const result = f.type === 'word' ? window.OfficeWord.buildPrintStage(f) : window.OfficePPT.buildPrintStage(f);
-    stage.innerHTML = result.html;
-    if (S().hasNative()) window.NativeOffice.printDocument(safeName(f.title), !!result.landscape);
-    else window.print();
+    try {
+      if (f.type === 'pdf') toast('Đang chuẩn bị các trang PDF kèm chú thích...');
+      const stage = document.getElementById('print-stage');
+      const result = await Promise.resolve(editorFor(f).buildPrintStage(f));
+      stage.innerHTML = result.html;
+      if (S().hasNative()) window.NativeOffice.printDocument(safeName(f.title), !!result.landscape);
+      else window.print();
+    } catch (err) {
+      toast('Lỗi xuất PDF / In: ' + ((err && err.message) || 'Không xác định'));
+    }
   }
 
   /* ==================== MODAL & CONTEXT MENU ==================== */
@@ -1292,10 +1408,10 @@
       if (f) {
         e.preventDefault();
         const m = activeMountEl();
-        const cur = f.type === 'word' ? window.OfficeWord.getZoom(f) : window.OfficePPT.getZoom(f);
+        const ed = editorFor(f);
+        const cur = ed.getZoom(f);
         const next = e.key === '0' ? 100 : (e.key === '-' ? cur - 10 : cur + 10);
-        if (f.type === 'word') window.OfficeWord.setZoom(next, f, m);
-        else window.OfficePPT.setZoom(next, f, m);
+        ed.setZoom(next, f, m);
         renderStatusbar(f);
         return;
       }
@@ -1312,11 +1428,23 @@
     const f = activeFile();
     if (!f) return;
     const mount = activeMountEl();
-    if (f.type === 'word') window.OfficeWord.handleShortcut(e, f, mount);
-    else window.OfficePPT.handleShortcut(e, f, mount);
+    editorFor(f).handleShortcut(e, f, mount);
   });
 
   window.addEventListener('resize', refreshSlideStages);
+  window.addEventListener('dragover', (e) => {
+    if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
+      e.preventDefault();
+    }
+  });
+  window.addEventListener('drop', (e) => {
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+      e.preventDefault();
+      if (window.OfficeFileDispatcher && window.OfficeFileDispatcher.dispatchFileList) {
+        window.OfficeFileDispatcher.dispatchFileList(e.dataTransfer.files);
+      }
+    }
+  });
 
   window.__handleAndroidBack = function () {
     if (window.OfficeCommandPalette.isOpen()) { window.OfficeCommandPalette.close(); return 'handled'; }
@@ -1340,7 +1468,8 @@
     deleteFolderPermanently, promptRenameFile, duplicateFile, toggleStar, promptMoveFiles,
     trashFiles, restoreFile, deleteFilePermanently, emptyTrash, exportDocNative, shareDocById,
     exportWorkspaceBackup, importFromDevice, printDocById, openVersionHistory, promptSetTag,
-    promptSetPin, quickPreviewFile, showModal, showContextMenu, renderStatusbar
+    promptSetPin, quickPreviewFile, showModal, showContextMenu, renderStatusbar,
+    registerImportedWordFile, registerImportedPdfFile, restoreWorkspaceBackupObject
   };
 
   render();

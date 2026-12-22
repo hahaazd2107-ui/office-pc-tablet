@@ -36,8 +36,30 @@
     return (len / (1024 * 1024)).toFixed(2) + ' MB';
   }
 
+  function fileBadgeIcon(type) {
+    if (type === 'word') return 'wordBadge';
+    if (type === 'pdf') return 'pdfBadge';
+    return 'pptBadge';
+  }
+
+  function defaultPdfData(overrides = {}) {
+    return Object.assign({
+      blobName: '',
+      blobUrl: '',
+      browserBlobId: '',
+      byteSize: 0,
+      pageCount: 1,
+      textPreview: '',
+      pageInk: {},
+      inkVisible: true
+    }, overrides);
+  }
+
   function estimateFileSize(file) {
     try {
+      if (file.type === 'pdf') {
+        return (file.pdfData && file.pdfData.byteSize) || new Blob([JSON.stringify(file.pdfData || {})]).size;
+      }
       return new Blob([JSON.stringify(file.type === 'word' ? file.wordData : file.pptData)]).size;
     } catch (_) {
       return JSON.stringify(file).length;
@@ -523,6 +545,9 @@
       const words = txt ? txt.split(/\s+/).filter(Boolean).length : 0;
       return `${words} từ`;
     }
+    if (file.type === 'pdf') {
+      return `${(file.pdfData && file.pdfData.pageCount) || 1} trang PDF`;
+    }
     const cnt = (file.pptData && Array.isArray(file.pptData.slides)) ? file.pptData.slides.length : 0;
     return `${cnt} slide`;
   }
@@ -536,7 +561,11 @@
     if (!force && latest && latest.auto && (now - (latest.savedAt || 0) < 90000)) {
       return false;
     }
-    const payload = file.type === 'word' ? file.wordData : file.pptData;
+    const payload = file.type === 'word'
+      ? file.wordData
+      : file.type === 'pdf'
+        ? { pageInk: (file.pdfData && file.pdfData.pageInk) || {}, inkVisible: !file.pdfData || file.pdfData.inkVisible !== false }
+        : file.pptData;
     const snapStr = JSON.stringify(payload);
     if (latest && JSON.stringify(latest.snapshot) === snapStr) return false;
 
@@ -583,6 +612,9 @@
                 if (!Array.isArray(sl.inkStrokes)) sl.inkStrokes = [];
                 if (sl.inkVisible == null) sl.inkVisible = true;
               });
+            }
+            if (f.type === 'pdf') {
+              f.pdfData = defaultPdfData(f.pdfData || {});
             }
           });
           return parsed;
@@ -678,20 +710,123 @@ ${wd.footer ? `<div style="font-size:10pt;color:#666;border-top:1px solid #ddd;m
     input.click();
   }
 
-  function importFromDevice(onImported) {
-    window.__onNativeFileImported = onImported;
-    if (hasNative()) { window.NativeOffice.importFileFromDevice(); return; }
-    const input = document.createElement('input'); input.type = 'file';
-    input.onchange = () => { const f = input.files && input.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => onImported(f.name, String(r.result || '')); r.readAsText(f); };
-    input.click();
+  /* ==================== BINARY BLOB STORE (IndexedDB + Memory Fallback) ==================== */
+  const IDB_NAME = 'office_pc_blobs_v1';
+  const IDB_STORE = 'blobs';
+  const memBlobs = new Map();
+
+  function openBlobDb() {
+    return new Promise((resolve) => {
+      if (typeof indexedDB === 'undefined') { resolve(null); return; }
+      try {
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch (_) {
+        resolve(null);
+      }
+    });
+  }
+
+  async function saveBrowserBlob(blobId, data) {
+    if (!blobId || !data) return false;
+    const u8 = data instanceof Uint8Array ? data.slice() : new Uint8Array(data);
+    memBlobs.set(blobId, u8);
+    const db = await openBlobDb();
+    if (!db) return true;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(u8, blobId);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(true);
+      } catch (_) {
+        resolve(true);
+      }
+    });
+  }
+
+  async function loadBrowserBlob(blobId) {
+    if (!blobId) return null;
+    if (memBlobs.has(blobId)) return memBlobs.get(blobId).slice();
+    const db = await openBlobDb();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(blobId);
+        req.onsuccess = () => {
+          const val = req.result;
+          if (!val) { resolve(null); return; }
+          const u8 = val instanceof Uint8Array ? val : new Uint8Array(val);
+          memBlobs.set(blobId, u8);
+          resolve(u8.slice());
+        };
+        req.onerror = () => resolve(null);
+      } catch (_) {
+        resolve(null);
+      }
+    });
+  }
+
+  async function deleteBrowserBlob(blobId) {
+    if (!blobId) return false;
+    memBlobs.delete(blobId);
+    const db = await openBlobDb();
+    if (!db) return true;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).delete(blobId);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch (_) {
+        resolve(false);
+      }
+    });
+  }
+
+  async function cloneBrowserBlob(srcId, dstId) {
+    const bytes = await loadBrowserBlob(srcId);
+    if (!bytes) return false;
+    return saveBrowserBlob(dstId, bytes);
+  }
+
+  async function loadPdfBytes(file) {
+    const pd = (file && file.pdfData) || {};
+    if (pd.blobUrl) {
+      const r = await fetch(pd.blobUrl);
+      if (!r.ok) throw new Error('Không tìm thấy dữ liệu tệp PDF gốc trên máy.');
+      return new Uint8Array(await r.arrayBuffer());
+    }
+    if (pd.browserBlobId) {
+      const u8 = await loadBrowserBlob(pd.browserBlobId);
+      if (!u8) throw new Error('Dữ liệu tệp PDF cục bộ không còn khả dụng. Hãy mở lại tệp từ máy.');
+      return u8;
+    }
+    throw new Error('Thiếu nguồn dữ liệu nhị phân của tệp PDF này.');
+  }
+
+  function importFromDevice() {
+    if (window.OfficeFileDispatcher && window.OfficeFileDispatcher.openFilePicker) {
+      window.OfficeFileDispatcher.openFilePicker();
+      return;
+    }
+    if (hasNative()) { window.NativeOffice.importFileFromDevice(); }
   }
 
   window.OfficeStorage = {
     hasNative, uid, escHtml, stripTags, formatDate, formatBytes, estimateFileSize,
+    fileBadgeIcon, defaultPdfData,
     FILE_TAGS, UI_THEMES, PPT_THEMES, WORD_TEMPLATES, PPT_TEMPLATES,
     defaultWordData, makeEl, makeSlide, loadWorkspace, saveWorkspace,
     summarizeFileMetrics, recordAutoVersion,
     buildWordDocFile, buildWordHtmlFile: buildWordDocFile, buildWordTxtFile, buildPptHtmlFile,
-    exportFile, shareFile, pickImage, importFromDevice
+    exportFile, shareFile, pickImage, importFromDevice,
+    saveBrowserBlob, loadBrowserBlob, deleteBrowserBlob, cloneBrowserBlob, loadPdfBytes
   };
 })();
