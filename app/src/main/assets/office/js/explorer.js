@@ -244,9 +244,12 @@
     const activeAll = ws.files.filter((f) => !f.isTrashed);
     const heroHtml = isHome && !q ? `
       <div class="hub-hero">
-        <div style="z-index:1;">
-          <h2>${greetingText()} Sẵn sàng làm việc cùng Gehihi Office PC v5.0</h2>
-          <p>5 tab Ribbon PC (Docs, .docx), trình chiếu Slides (.pptx), PDF Viewer mượt mà, Bút Lenovo không đứt nét, KaTeX &amp; Gemini AI tại con trỏ (<code>/ai</code>).</p>
+        <div style="z-index:1;display:flex;align-items:center;gap:16px;">
+          <img src="img/gehihi-logo.png" class="hub-hero-avatar" alt="Gehihi Office PC v6.0">
+          <div>
+            <h2>${greetingText()} Sẵn sàng làm việc cùng Gehihi Office PC v6.0</h2>
+            <p>28+ phông chữ Việt offline, bộ công cụ Docs chuẩn WPS/Word (WordArt, Drop Cap, giãn dòng, thụt treo), Slides 46+ hình khối &amp; 22 hiệu ứng chuyển cảnh, PDF Viewer &amp; Bút Lenovo.</p>
+          </div>
         </div>
         <div class="hub-hero-stats">
           <div class="hero-stat"><strong>${activeAll.length}</strong><span>Tất cả tệp</span></div>

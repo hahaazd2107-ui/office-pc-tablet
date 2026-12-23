@@ -492,7 +492,7 @@
     const isSplit = !!(ws.splitView && ws.splitView.enabled && leftFile());
 
     bar.innerHTML = `
-      <div class="app-brand" id="tb-brand" title="Gehihi Office PC v5.0 — 13-inch Tablet Workstation">
+      <div class="app-brand" id="tb-brand" title="Gehihi Office PC v6.0 — 13-inch Tablet Workstation">
         ${window.icon('hub', 22)}<span>Gehihi Office PC</span>
       </div>
       <div class="qat">
@@ -597,7 +597,7 @@
       const cnt = ws.files.filter((f) => !f.isTrashed).length;
       const fld = ws.folders.filter((f) => !f.isTrashed).length;
       sb.innerHTML = `
-        <div class="status-left"><span>Gehihi Office PC v5.0 Workstation</span><span>•</span><span>${fld} thư mục, ${cnt} tệp</span></div>
+        <div class="status-left"><span>Gehihi Office PC v6.0 Workstation</span><span>•</span><span>${fld} thư mục, ${cnt} tệp</span></div>
         <div class="status-right">
           <button class="status-btn" id="sb-ai-quick">${window.icon('ai', 12)} ${S().escHtml(aiLabel)}</button>
           <button class="status-btn" id="sb-theme-quick">${window.icon('theme', 12)} Giao diện</button>
@@ -965,7 +965,7 @@
         <div class="bs-card" style="font-size:13px;line-height:1.9;">
           <div><strong>Ngày tạo:</strong> ${S().formatDate(file.createdAt)}</div>
           <div><strong>Sửa gần nhất:</strong> ${S().formatDate(file.updatedAt)}</div>
-          <div><strong>Phiên bản:</strong> Gehihi Office PC v5.0.0 — 13-inch Tablet &amp; Bút Lenovo (Docs, Slides, PDF Viewer, KaTeX &amp; Gemini AI)</div>
+          <div><strong>Phiên bản:</strong> Gehihi Office PC v6.0.0 — 13-inch Tablet &amp; Bút Lenovo (28+ phông Việt, 49 hình khối, 22 chuyển cảnh, WPS/Word, PDF, KaTeX &amp; Gemini AI)</div>
         </div>`;
     } else if (backstageTab === 'export' && file) {
       bodyHtml = `<h2 class="bs-heading">Xuất tệp &amp; Chia sẻ</h2>

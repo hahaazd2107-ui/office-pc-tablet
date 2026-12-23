@@ -23,13 +23,57 @@
   const Ink = () => window.OfficeInk;
   const G = () => window.GeminiService;
 
-  const FONTS = ['Times New Roman', 'Calibri', 'Arial', 'Segoe UI', 'Tahoma', 'Georgia', 'Verdana', 'Courier New'];
-  const SIZES = [8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 22, 24, 28, 32, 36, 48, 72];
+  const F = () => window.OfficeFonts;
+  const P = () => window.OfficePPT;
+
+  const SIZES = [8, 9, 10, 10.5, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 26, 28, 32, 36, 42, 48, 56, 72, 96];
   const COLORS = [
-    '#000000', '#374151', '#6B7280', '#9CA3AF', '#FFFFFF', '#DC2626',
-    '#EA580C', '#D97706', '#CA8A04', '#16A34A', '#0F766E', '#0284C7',
-    '#185ABD', '#4F46E5', '#7C3AED', '#DB2777', '#7F1D1D', '#78350F',
-    '#14532D', '#0C4A6E', '#1E3A8A', '#4C1D95', '#FEF08A', '#DBEAFE'
+    '#000000', '#1E293B', '#374151', '#6B7280', '#9CA3AF', '#CBD5E1', '#F1F5F9', '#FFFFFF',
+    '#7F1D1D', '#B91C1C', '#DC2626', '#EA580C', '#D97706', '#CA8A04', '#FACC15', '#FEF08A',
+    '#14532D', '#15803D', '#16A34A', '#0F766E', '#0D9488', '#0284C7', '#0EA5E9', '#DBEAFE',
+    '#1E3A8A', '#185ABD', '#2563EB', '#4F46E5', '#6366F1', '#7C3AED', '#DB2777', '#FCE7F3'
+  ];
+
+  const WORDART_EFFECTS = [
+    { id: 'shadow', label: 'Đổ bóng mềm', cls: 'wa-shadow', preview: 'color:#1E3A8A;text-shadow:2px 2px 4px rgba(15,23,42,0.38);font-weight:700;' },
+    { id: 'emboss', label: 'Chữ nổi 3D', cls: 'wa-emboss', preview: 'color:#1D4ED8;text-shadow:0 1px 0 #93C5FD,0 2px 0 #3B82F6,0 3px 5px rgba(15,23,42,0.32);font-weight:800;' },
+    { id: 'outline', label: 'Chữ viền rỗng', cls: 'wa-outline', preview: 'color:transparent;-webkit-text-stroke:1.2px #185ABD;font-weight:800;' },
+    { id: 'glow', label: 'Phát sáng Neon Xanh', cls: 'wa-glow', preview: 'color:#0369A1;text-shadow:0 0 8px rgba(14,165,233,0.85),0 0 14px rgba(56,189,248,0.65);font-weight:700;' },
+    { id: 'aurora', label: 'Gradient Antigravity', cls: 'wa-aurora', preview: 'background:linear-gradient(90deg,#06B6D4,#6366F1,#EC4899);-webkit-background-clip:text;color:transparent;font-weight:800;' },
+    { id: 'gold', label: 'Chữ Vàng Hoàng gia', cls: 'wa-gold', preview: 'background:linear-gradient(135deg,#92400E,#F59E0B,#B45309);-webkit-background-clip:text;color:transparent;font-weight:800;' },
+    { id: 'pill', label: 'Nhãn nổi bật (Badge)', cls: 'wa-pill', preview: 'background:#DBEAFE;color:#1E40AF;padding:1px 7px;border-radius:99px;font-weight:700;' },
+    { id: 'clear', label: 'Xóa hiệu ứng chữ', cls: '', preview: 'color:var(--text-secondary);' }
+  ];
+
+  const CALLOUT_PRESETS = [
+    { id: 'info', title: 'Thông tin:', bg: '#EFF6FF', border: '#2563EB', icon: 'ℹ️', desc: 'Tóm tắt điểm cần nắm' },
+    { id: 'tip', title: 'Mẹo hay:', bg: '#ECFDF5', border: '#059669', icon: '💡', desc: 'Gợi ý thực hành nhanh' },
+    { id: 'warn', title: 'Lưu ý / Cảnh báo:', bg: '#FFFBEB', border: '#D97706', icon: '⚠️', desc: 'Điểm dễ nhầm lẫn' },
+    { id: 'danger', title: 'Quan trọng:', bg: '#FEF2F2', border: '#DC2626', icon: '❗', desc: 'Yêu cầu bắt buộc' },
+    { id: 'theorem', title: 'Định lý / Công thức:', bg: '#F5F3FF', border: '#7C3AED', icon: '📐', desc: 'Đóng khung kiến thức lõi' }
+  ];
+
+  const DIVIDER_PRESETS = [
+    { id: 'vn', label: 'Kẻ đôi Công văn VN', html: '<div class="doc-divider-vn" contenteditable="false"><span></span><b>✦</b><span></span></div><p><br></p>' },
+    { id: 'aurora', label: 'Dải màu Antigravity', html: '<div class="doc-divider-aurora" contenteditable="false"></div><p><br></p>' },
+    { id: 'diamond', label: 'Hoa văn Kim cương', html: '<div class="doc-divider-diamond" contenteditable="false">◆ ◇ ◆</div><p><br></p>' },
+    { id: 'cut', label: 'Đường cắt rời', html: '<div class="doc-divider-cut" contenteditable="false">✂ &nbsp; - - - - - - - - - - - - - - - - - - - - - - - - -</div><p><br></p>' }
+  ];
+
+  const STAMP_PRESETS = [
+    { id: 'approved', label: 'ĐÃ PHÊ DUYỆT', color: '#059669' },
+    { id: 'urgent', label: 'KHẨN / HỎA TỐC', color: '#DC2626' },
+    { id: 'original', label: 'BẢN GỐC', color: '#185ABD' },
+    { id: 'internal', label: 'NỘI BỘ', color: '#7C3AED' }
+  ];
+
+  const TABLE_STYLES = [
+    { id: 'officeBlue', label: 'Xanh Office', headBg: '#185ABD', headFg: '#FFFFFF', stripe: '#EFF6FF', border: '#93C5FD', mode: 'grid' },
+    { id: 'zebraSlate', label: 'Sọc Zebra', headBg: '#334155', headFg: '#FFFFFF', stripe: '#F1F5F9', border: '#CBD5E1', mode: 'zebra' },
+    { id: 'academic', label: 'Học thuật 3 đường', headBg: '#FFFFFF', headFg: '#0F172A', stripe: 'transparent', border: '#0F172A', mode: 'booktabs' },
+    { id: 'emeraldFin', label: 'Xanh Tài chính', headBg: '#0F766E', headFg: '#FFFFFF', stripe: '#ECFDF5', border: '#6EE7B7', mode: 'zebra' },
+    { id: 'orangeSlides', label: 'Cam Nổi bật', headBg: '#C43E1C', headFg: '#FFFFFF', stripe: '#FFF7ED', border: '#FDBA74', mode: 'zebra' },
+    { id: 'darkLux', label: 'Tối Sang trọng', headBg: '#0F172A', headFg: '#F8FAFC', stripe: '#1E293B', border: '#475569', mode: 'dark' }
   ];
 
   const SYMBOL_CATEGORIES = [
@@ -1308,6 +1352,59 @@
     });
   }
 
+  function applyTableStylePreset(styleId, file, mountEl) {
+    const st = getDocState(file);
+    const cell = st.activeCell;
+    const table = cell && cell.closest('table');
+    const preset = TABLE_STYLES.find((x) => x.id === styleId);
+    if (!table || !preset) { A().toast('Hãy đặt con trỏ vào trong một ô bảng trước.'); return; }
+    table.dataset.tblStyle = styleId;
+    Array.from(table.rows).forEach((row, rIdx) => {
+      Array.from(row.children).forEach((c) => {
+        c.style.color = '';
+        c.style.background = '';
+        c.style.border = '';
+        c.style.borderTop = '';
+        c.style.borderBottom = '';
+        if (preset.mode === 'booktabs') {
+          c.style.border = 'none';
+          if (rIdx === 0) {
+            c.style.borderTop = `2px solid ${preset.border}`;
+            c.style.borderBottom = `1.5px solid ${preset.border}`;
+            c.style.fontWeight = '700';
+            c.style.color = preset.headFg;
+          } else if (rIdx === table.rows.length - 1) {
+            c.style.borderBottom = `2px solid ${preset.border}`;
+          }
+        } else if (preset.mode === 'dark') {
+          c.style.border = `1px solid ${preset.border}`;
+          if (rIdx === 0) {
+            c.style.background = preset.headBg;
+            c.style.color = preset.headFg;
+            c.style.fontWeight = '700';
+          } else {
+            c.style.background = rIdx % 2 === 1 ? '#1E293B' : '#0F172A';
+            c.style.color = '#F1F5F9';
+          }
+        } else {
+          c.style.border = `1px solid ${preset.border}`;
+          if (rIdx === 0) {
+            c.style.background = preset.headBg;
+            c.style.color = preset.headFg;
+            c.style.fontWeight = '700';
+          } else if (preset.mode === 'zebra' && rIdx % 2 === 0) {
+            c.style.background = preset.stripe;
+          } else {
+            c.style.background = '#FFFFFF';
+          }
+        }
+      });
+    });
+    pushSnapshot(file, mountEl, true);
+    syncFromDom(file, mountEl);
+    A().toast(`✓ Đã áp dụng mẫu bảng "${preset.label}".`);
+  }
+
   function tableAction(action, file, mountEl) {
     const st = getDocState(file);
     const cell = st.activeCell;
@@ -1336,6 +1433,40 @@
     } else if (action === 'delCol') {
       if (colCount <= 1) table.remove();
       else Array.from(table.rows).forEach((row) => { if (row.children[colIdx]) row.children[colIdx].remove(); });
+    } else if (action === 'mergeRight') {
+      const next = cell.nextElementSibling;
+      if (!next) { A().toast('Không có ô bên phải để gộp.'); return; }
+      const cs1 = Number(cell.getAttribute('colspan') || 1);
+      const cs2 = Number(next.getAttribute('colspan') || 1);
+      if (next.textContent.trim()) cell.innerHTML += ' ' + next.innerHTML;
+      cell.setAttribute('colspan', String(cs1 + cs2));
+      next.remove();
+      A().toast('✓ Đã gộp ô sang phải.');
+    } else if (action === 'mergeDown') {
+      const nextTr = tr.nextElementSibling;
+      const below = nextTr && nextTr.children[colIdx];
+      if (!below) { A().toast('Không có ô phía dưới để gộp.'); return; }
+      const rs1 = Number(cell.getAttribute('rowspan') || 1);
+      const rs2 = Number(below.getAttribute('rowspan') || 1);
+      if (below.textContent.trim()) cell.innerHTML += '<br>' + below.innerHTML;
+      cell.setAttribute('rowspan', String(rs1 + rs2));
+      below.remove();
+      A().toast('✓ Đã gộp ô xuống dưới.');
+    } else if (action === 'splitCell') {
+      const cs = Number(cell.getAttribute('colspan') || 1);
+      if (cs > 1) {
+        cell.removeAttribute('colspan');
+        for (let i = 1; i < cs; i++) {
+          const td = document.createElement(cell.tagName.toLowerCase());
+          td.innerHTML = '<br>';
+          tr.insertBefore(td, cell.nextSibling);
+        }
+        A().toast('✓ Đã tách ô theo cột.');
+      } else {
+        A().toast('Ô hiện tại chưa gộp (colspan = 1).');
+      }
+    } else if (action === 'vTop' || action === 'vMid' || action === 'vBot') {
+      cell.style.verticalAlign = action === 'vTop' ? 'top' : action === 'vMid' ? 'middle' : 'bottom';
     } else if (action === 'headerShade') {
       const firstRow = table.rows[0];
       if (firstRow) Array.from(firstRow.children).forEach((c) => { c.style.background = '#185ABD'; c.style.color = '#FFFFFF'; c.style.fontWeight = '700'; });
@@ -1349,11 +1480,416 @@
     pushSnapshot(file, mountEl, true); syncFromDom(file, mountEl);
   }
 
+  /* ==================== V6.0 WPS / WORD TYPOGRAPHY & PARAGRAPH HELPERS ==================== */
+  function openMenuPopover(anchorEl, id, html, onBind) {
+    const old = document.getElementById(id);
+    if (old) {
+      const same = old._anchor === anchorEl;
+      old.remove();
+      if (same) return;
+    }
+    const r = anchorEl.getBoundingClientRect();
+    const pop = document.createElement('div');
+    pop.id = id;
+    pop.className = 'w-menu-popover';
+    pop._anchor = anchorEl;
+    pop.innerHTML = html;
+    document.body.appendChild(pop);
+    const pw = pop.offsetWidth || 240;
+    pop.style.left = Math.max(8, Math.min(window.innerWidth - pw - 8, r.left)) + 'px';
+    pop.style.top = Math.max(46, Math.min(window.innerHeight - Math.min(pop.offsetHeight || 300, 420) - 10, r.bottom + 5)) + 'px';
+    pop.querySelectorAll('button').forEach((b) => { b.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); }; });
+    const closePop = () => { pop.remove(); document.removeEventListener('pointerdown', onOutside); };
+    const onOutside = (ev) => { if (!pop.contains(ev.target) && !anchorEl.contains(ev.target)) closePop(); };
+    if (typeof onBind === 'function') onBind(pop, closePop);
+    setTimeout(() => document.addEventListener('pointerdown', onOutside), 12);
+  }
+
+  function applyInlineSpanStyle(styleObj, className, file, mountEl) {
+    restoreSelection(file, mountEl);
+    const ed = getEditorEl(mountEl);
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !ed) return null;
+    const range = sel.getRangeAt(0);
+    if (range.collapsed) {
+      const sp = document.createElement('span');
+      if (className) sp.className = className;
+      Object.assign(sp.style, styleObj || {});
+      sp.innerHTML = '&#8203;';
+      range.insertNode(sp);
+      range.setStart(sp.firstChild, 1);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      saveSelection(file, mountEl);
+      pushSnapshot(file, mountEl, true);
+      syncFromDom(file, mountEl);
+      return sp;
+    }
+    const marker = '__GHH_MRK_' + Date.now();
+    try {
+      document.execCommand('fontName', false, marker);
+      const fonts = ed.querySelectorAll(`font[face="${marker}"]`);
+      if (fonts.length) {
+        fonts.forEach((f) => {
+          const sp = document.createElement('span');
+          if (className) sp.className = className;
+          Object.assign(sp.style, styleObj || {});
+          sp.innerHTML = f.innerHTML;
+          f.parentNode.replaceChild(sp, f);
+        });
+      } else {
+        const sp = document.createElement('span');
+        if (className) sp.className = className;
+        Object.assign(sp.style, styleObj || {});
+        sp.appendChild(range.extractContents());
+        range.insertNode(sp);
+      }
+    } catch (_) {
+      const sp = document.createElement('span');
+      if (className) sp.className = className;
+      Object.assign(sp.style, styleObj || {});
+      sp.appendChild(range.extractContents());
+      range.insertNode(sp);
+    }
+    saveSelection(file, mountEl);
+    pushSnapshot(file, mountEl, true);
+    syncFromDom(file, mountEl);
+    return true;
+  }
+
+  function applyFontFamily(fontEntry, file, mountEl) {
+    if (!fontEntry) return;
+    getDocState(file).currentFont = fontEntry.name;
+    applyInlineSpanStyle({ fontFamily: fontEntry.stack }, '', file, mountEl);
+    const btn = document.querySelector('#shared-ribbon-host [data-w-font-picker]');
+    if (btn) {
+      btn.style.fontFamily = fontEntry.stack;
+      btn.innerHTML = `<span>${S().escHtml(fontEntry.label)}</span><span>▾</span>`;
+    }
+  }
+
+  function applyUnderlineStyle(mode, file, mountEl) {
+    if (mode === 'none') {
+      applyInlineSpanStyle({ textDecoration: 'none', textDecorationStyle: 'solid', textDecorationColor: 'initial' }, '', file, mountEl);
+      return;
+    }
+    const styles = {
+      single: { textDecorationLine: 'underline', textDecorationStyle: 'solid', textDecorationColor: 'currentColor' },
+      double: { textDecorationLine: 'underline', textDecorationStyle: 'double', textDecorationColor: 'currentColor' },
+      wavy: { textDecorationLine: 'underline', textDecorationStyle: 'wavy', textDecorationColor: 'currentColor' },
+      dashed: { textDecorationLine: 'underline', textDecorationStyle: 'dashed', textDecorationColor: 'currentColor' },
+      dotted: { textDecorationLine: 'underline', textDecorationStyle: 'dotted', textDecorationColor: 'currentColor' },
+      redWavy: { textDecorationLine: 'underline', textDecorationStyle: 'wavy', textDecorationColor: '#DC2626' }
+    };
+    if (styles[mode]) applyInlineSpanStyle(styles[mode], '', file, mountEl);
+  }
+
+  function applyChangeCase(mode, file, mountEl) {
+    restoreSelection(file, mountEl);
+    const ed = getEditorEl(mountEl);
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !ed) return;
+    if (sel.isCollapsed) { A().toast('Hãy bôi đen đoạn văn bản cần đổi kiểu chữ HOA/thường.'); return; }
+    const range = sel.getRangeAt(0);
+    const transform = (txt) => {
+      if (mode === 'upper') return txt.toUpperCase();
+      if (mode === 'lower') return txt.toLowerCase();
+      if (mode === 'title') return txt.toLowerCase().replace(/(^|[\s.,;:!?()[\]–—-])([a-zà-ỹđ])/g, (_, sep, ch) => sep + ch.toUpperCase());
+      if (mode === 'sentence') {
+        let capNext = true;
+        return txt.toLowerCase().replace(/([.!?]\s*)|([a-zà-ỹđ])/g, (m, endP, ch) => {
+          if (endP) { capNext = true; return endP; }
+          if (capNext) { capNext = false; return ch.toUpperCase(); }
+          return ch;
+        });
+      }
+      if (mode === 'toggle') return Array.from(txt).map((ch) => ch === ch.toUpperCase() ? ch.toLowerCase() : ch.toUpperCase()).join('');
+      return txt;
+    };
+
+    const txtNodes = [];
+    const walker = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = walker.nextNode())) {
+      if (range.intersectsNode(n)) txtNodes.push(n);
+    }
+    txtNodes.forEach((tn) => {
+      const start = tn === range.startContainer ? range.startOffset : 0;
+      const end = tn === range.endContainer ? range.endOffset : tn.nodeValue.length;
+      if (start < end) {
+        tn.nodeValue = tn.nodeValue.slice(0, start) + transform(tn.nodeValue.slice(start, end)) + tn.nodeValue.slice(end);
+      }
+    });
+    saveSelection(file, mountEl);
+    pushSnapshot(file, mountEl, true);
+    syncFromDom(file, mountEl);
+  }
+
+  function applyTextEffect(effectId, file, mountEl) {
+    const ef = WORDART_EFFECTS.find((x) => x.id === effectId);
+    if (!ef) return;
+    if (effectId === 'clear') {
+      exec('removeFormat', null, file, mountEl);
+      A().toast('Đã xóa hiệu ứng chữ.');
+      return;
+    }
+    applyInlineSpanStyle({}, ef.cls, file, mountEl);
+    A().toast(`✓ Đã áp dụng hiệu ứng "${ef.label}".`);
+  }
+
+  function applyBulletStyle(styleKey, file, mountEl) {
+    restoreSelection(file, mountEl);
+    const ed = getEditorEl(mountEl);
+    if (!ed) return;
+    let blk = getCurrentBlock(mountEl);
+    let ul = blk && blk.closest('ul');
+    if (!ul) {
+      document.execCommand('insertUnorderedList', false, null);
+      blk = getCurrentBlock(mountEl);
+      ul = blk && blk.closest('ul');
+    }
+    if (ul) {
+      ul.className = ul.className.replace(/\bbullet-custom-\S+/g, '').trim();
+      ul.style.listStyleType = '';
+      if (['disc', 'circle', 'square'].includes(styleKey)) {
+        ul.style.listStyleType = styleKey;
+      } else {
+        ul.classList.add(`bullet-custom-${styleKey}`);
+      }
+    }
+    saveSelection(file, mountEl);
+    pushSnapshot(file, mountEl, true);
+    syncFromDom(file, mountEl);
+  }
+
+  function applyNumberStyle(listStyleType, file, mountEl) {
+    restoreSelection(file, mountEl);
+    let blk = getCurrentBlock(mountEl);
+    let ol = blk && blk.closest('ol');
+    if (!ol) {
+      document.execCommand('insertOrderedList', false, null);
+      blk = getCurrentBlock(mountEl);
+      ol = blk && blk.closest('ol');
+    }
+    if (ol) ol.style.listStyleType = listStyleType;
+    saveSelection(file, mountEl);
+    pushSnapshot(file, mountEl, true);
+    syncFromDom(file, mountEl);
+  }
+
+  function getSelectedTopBlocks(mountEl) {
+    const ed = getEditorEl(mountEl);
+    if (!ed) return [];
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return [];
+    const range = sel.getRangeAt(0);
+    const hits = Array.from(ed.children).filter((ch) => range.intersectsNode(ch) && ['P', 'DIV', 'H1', 'H2', 'H3', 'BLOCKQUOTE'].includes(ch.tagName));
+    if (hits.length) return hits;
+    const blk = getCurrentBlock(mountEl);
+    return blk ? [blk] : [];
+  }
+
+  function sortSelectedParagraphs(file, mountEl) {
+    restoreSelection(file, mountEl);
+    const blk = getCurrentBlock(mountEl);
+    const list = blk && blk.closest('ul, ol');
+    if (list) {
+      const items = Array.from(list.children).filter((x) => x.tagName === 'LI');
+      items.sort((a, b) => a.textContent.trim().localeCompare(b.textContent.trim(), 'vi'));
+      items.forEach((it) => list.appendChild(it));
+      pushSnapshot(file, mountEl, true); syncFromDom(file, mountEl);
+      A().toast(`✓ Đã sắp xếp ${items.length} mục theo bảng chữ cái A→Z.`);
+      return;
+    }
+    const blocks = getSelectedTopBlocks(mountEl);
+    if (blocks.length < 2) { A().toast('Hãy bôi đen từ 2 đoạn (hoặc đặt con trỏ trong danh sách) để sắp xếp A→Z.'); return; }
+    const parent = blocks[0].parentNode;
+    const anchor = blocks[blocks.length - 1].nextSibling;
+    const sorted = blocks.slice().sort((a, b) => a.textContent.trim().localeCompare(b.textContent.trim(), 'vi'));
+    sorted.forEach((b) => parent.insertBefore(b, anchor));
+    pushSnapshot(file, mountEl, true); syncFromDom(file, mountEl);
+    A().toast(`✓ Đã sắp xếp ${sorted.length} đoạn theo A→Z.`);
+  }
+
+  function applyIndentMode(mode, file, mountEl) {
+    restoreSelection(file, mountEl);
+    const targets = getSelectedTopBlocks(mountEl);
+    if (!targets.length) { A().toast('Hãy đặt con trỏ vào đoạn văn cần thụt lề.'); return; }
+    targets.forEach((blk) => {
+      if (mode === 'first') { blk.style.paddingLeft = ''; blk.style.paddingRight = ''; blk.style.textIndent = '1.27cm'; }
+      else if (mode === 'hanging') { blk.style.paddingLeft = '1.27cm'; blk.style.textIndent = '-1.27cm'; blk.style.paddingRight = ''; }
+      else if (mode === 'block') { blk.style.paddingLeft = '1.2cm'; blk.style.paddingRight = '1.2cm'; blk.style.textIndent = ''; }
+      else if (mode === 'plus') {
+        const cur = parseFloat(blk.style.textIndent) || 0;
+        blk.style.textIndent = (cur + 0.5) + 'cm';
+      } else if (mode === 'clear') { blk.style.textIndent = ''; blk.style.paddingLeft = ''; blk.style.paddingRight = ''; }
+    });
+    pushSnapshot(file, mountEl, true); syncFromDom(file, mountEl);
+  }
+
+  function applyParagraphSpacing(prop, val, file, mountEl) {
+    restoreSelection(file, mountEl);
+    const targets = getSelectedTopBlocks(mountEl);
+    const ed = getEditorEl(mountEl);
+    if (!targets.length && ed) {
+      if (prop === 'lineHeight') ed.style.lineHeight = val;
+      pushSnapshot(file, mountEl, true); syncFromDom(file, mountEl);
+      return;
+    }
+    targets.forEach((blk) => {
+      if (prop === 'reset') { blk.style.marginTop = '0pt'; blk.style.marginBottom = '0pt'; blk.style.lineHeight = '1.15'; }
+      else blk.style[prop] = val;
+    });
+    pushSnapshot(file, mountEl, true); syncFromDom(file, mountEl);
+  }
+
+  function applyParagraphBorder(preset, file, mountEl) {
+    restoreSelection(file, mountEl);
+    const targets = getSelectedTopBlocks(mountEl);
+    if (!targets.length) { A().toast('Hãy đặt con trỏ vào đoạn văn cần tạo khung/nền.'); return; }
+    targets.forEach((blk) => {
+      if (preset === 'clear') {
+        blk.style.border = ''; blk.style.borderLeft = ''; blk.style.borderTop = ''; blk.style.borderBottom = '';
+        blk.style.background = ''; blk.style.padding = ''; blk.style.borderRadius = ''; blk.style.boxShadow = '';
+      } else if (preset === 'box') {
+        blk.style.border = '1.5px solid #185ABD'; blk.style.padding = '8px 12px'; blk.style.borderRadius = '6px';
+      } else if (preset === 'shadowBox') {
+        blk.style.border = '1px solid #CBD5E1'; blk.style.padding = '10px 14px'; blk.style.borderRadius = '8px';
+        blk.style.boxShadow = '0 4px 12px rgba(15,23,42,0.12)';
+      } else if (preset === 'leftBar') {
+        blk.style.borderLeft = '4px solid #185ABD'; blk.style.padding = '4px 12px'; blk.style.background = '#F8FAFC';
+      } else if (preset === 'topBottom') {
+        blk.style.borderTop = '1.5px solid #334155'; blk.style.borderBottom = '1.5px solid #334155'; blk.style.padding = '8px 4px';
+      } else if (preset === 'bottomLine') {
+        blk.style.borderBottom = '1.5px solid #64748B'; blk.style.paddingBottom = '6px';
+      } else if (preset.startsWith('bg:')) {
+        blk.style.background = preset.slice(3); blk.style.padding = '6px 10px'; blk.style.borderRadius = '5px';
+      }
+    });
+    pushSnapshot(file, mountEl, true); syncFromDom(file, mountEl);
+  }
+
+  function toggleDropCap(file, mountEl) {
+    restoreSelection(file, mountEl);
+    const blk = getCurrentBlock(mountEl);
+    if (!blk || !['P', 'DIV', 'BLOCKQUOTE'].includes(blk.tagName)) {
+      A().toast('Hãy đặt con trỏ vào đoạn văn muốn tạo chữ cái lớn đầu đoạn (Drop Cap).');
+      return;
+    }
+    blk.classList.toggle('drop-cap');
+    pushSnapshot(file, mountEl, true);
+    syncFromDom(file, mountEl);
+    A().toast(blk.classList.contains('drop-cap') ? '✓ Đã bật Drop Cap cho đoạn văn.' : 'Đã tắt Drop Cap.');
+  }
+
+  function openCalloutPickerModal(file, mountEl) {
+    A().showModal({
+      title: 'Chèn Hộp ghi chú / Callout Box (5 kiểu)',
+      wide: true,
+      hideConfirm: true,
+      body: `<div style="display:flex;flex-direction:column;gap:8px;">
+        ${CALLOUT_PRESETS.map((c) => `
+          <button type="button" class="callout-pick-btn" data-pick-callout="${c.id}" style="background:${c.bg};border:1px solid ${c.border};border-left:5px solid ${c.border};">
+            <span style="font-size:20px;">${c.icon}</span>
+            <div style="text-align:left;"><strong style="color:#0F172A;">${c.title}</strong><div style="font-size:11.5px;color:#475569;">${c.desc}</div></div>
+          </button>`).join('')}
+      </div>`,
+      onOpen: (box, close) => {
+        box.querySelectorAll('[data-pick-callout]').forEach((b) => {
+          b.onclick = () => {
+            const c = CALLOUT_PRESETS.find((x) => x.id === b.dataset.pickCallout);
+            if (!c) return;
+            insertHtmlAtCursor(`<div class="callout-box" style="background:${c.bg};border-color:${c.border};border-left:4px solid ${c.border};"><strong>${c.icon} ${c.title}</strong> Nhập nội dung tại đây...</div><p><br></p>`, file, mountEl);
+            close();
+          };
+        });
+      }
+    });
+  }
+
+  function openDividerStampModal(file, mountEl) {
+    A().showModal({
+      title: 'Đường phân cách trang trí & Con dấu (Stamps)',
+      wide: true,
+      hideConfirm: true,
+      body: `
+        <div class="sym-cat-title">Đường kẻ phân cách trang trí</div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+          ${DIVIDER_PRESETS.map((d) => `<button type="button" class="btn" data-pick-div="${d.id}" style="height:44px;justify-content:space-between;padding:0 14px;"><span>${d.label}</span><span style="opacity:.65;font-size:11px;">Chèn →</span></button>`).join('')}
+        </div>
+        <div class="sym-cat-title">Con dấu đóng tài liệu (Official Stamps)</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          ${STAMP_PRESETS.map((s) => `<button type="button" class="btn" data-pick-stamp="${s.id}" style="height:54px;justify-content:center;"><span class="doc-stamp-badge" style="color:${s.color};border-color:${s.color};">${s.label}</span></button>`).join('')}
+        </div>`,
+      onOpen: (box, close) => {
+        box.querySelectorAll('[data-pick-div]').forEach((b) => {
+          b.onclick = () => {
+            const d = DIVIDER_PRESETS.find((x) => x.id === b.dataset.pickDiv);
+            if (d) insertHtmlAtCursor(d.html, file, mountEl);
+            close();
+          };
+        });
+        box.querySelectorAll('[data-pick-stamp]').forEach((b) => {
+          b.onclick = () => {
+            const s = STAMP_PRESETS.find((x) => x.id === b.dataset.pickStamp);
+            if (s) insertHtmlAtCursor(`<p style="text-align:right;margin:10px 0;"><span class="doc-stamp-badge" contenteditable="false" style="color:${s.color};border-color:${s.color};">${s.label} • ${new Date().toLocaleDateString('vi-VN')}</span></p><p><br></p>`, file, mountEl);
+            close();
+          };
+        });
+      }
+    });
+  }
+
+  function openDocsShapePicker(file, mountEl) {
+    if (!P() || !P().SHAPE_CATEGORIES || !P().renderShapeSvg) {
+      A().toast('Thư viện hình khối chưa sẵn sàng.');
+      return;
+    }
+    let activeCat = 'all';
+    const allShapes = P().SHAPES;
+    A().showModal({
+      title: `Chèn Hình khối Vector vào Docs (${allShapes.length} mẫu)`,
+      wide: true,
+      hideConfirm: true,
+      body: `
+        <div class="shape-cat-tabs">
+          <button type="button" class="btn btn-sm btn-primary" data-dsp-cat="all">Tất cả (${allShapes.length})</button>
+          ${P().SHAPE_CATEGORIES.map((c) => `<button type="button" class="btn btn-sm" data-dsp-cat="${c.id}">${c.label}</button>`).join('')}
+        </div>
+        <div id="dsp-grid" class="shape-picker-grid"></div>`,
+      onOpen: (box, close) => {
+        const grid = box.querySelector('#dsp-grid');
+        const draw = () => {
+          const list = activeCat === 'all' ? allShapes : allShapes.filter((s) => s.category === activeCat);
+          grid.innerHTML = list.map((s) => `<button type="button" class="shape-tile-btn" data-d-shape="${s.key}"><div style="width:34px;height:26px;">${P().renderShapeSvg({ shape: s.key, fill: '#185ABD', stroke: '#1E3A8A', strokeWidth: 3 })}</div><span>${s.label}</span></button>`).join('');
+          grid.querySelectorAll('[data-d-shape]').forEach((b) => {
+            b.onclick = () => {
+              const svg = P().renderShapeSvg({ shape: b.dataset.dShape, fill: '#185ABD', stroke: '#1E3A8A', strokeWidth: 3 });
+              insertHtmlAtCursor(`<span class="doc-vector-shape" contenteditable="false" style="display:inline-block;width:110px;height:80px;vertical-align:middle;margin:4px 6px;">${svg}</span>&nbsp;`, file, mountEl);
+              close();
+            };
+          });
+        };
+        box.querySelectorAll('[data-dsp-cat]').forEach((tb) => {
+          tb.onclick = () => {
+            activeCat = tb.dataset.dspCat;
+            box.querySelectorAll('[data-dsp-cat]').forEach((x) => x.classList.toggle('btn-primary', x.dataset.dspCat === activeCat));
+            draw();
+          };
+        });
+        draw();
+      }
+    });
+  }
+
   /* ==================== 5-TAB PC RIBBON RENDER & MOUNT ==================== */
   function buildRibbonHtml(file) {
     const st = getDocState(file);
     const wd = file.wordData;
     const cm = getMarginsCm(wd);
+    const curFont = st.currentFont || 'Times New Roman';
+    const curFontStack = F() ? F().resolveStack(curFont) : curFont;
     const tabs = [
       { id: 'home', label: 'Trang đầu' },
       { id: 'insert', label: 'Chèn' },
@@ -1367,68 +1903,87 @@
       body = `
         <div class="ribbon-group">
           <div class="ribbon-group-content">
-            <button class="rbtn-lg" data-w-act="inlineAi" style="color:var(--accent);">${window.icon('ai', 20)}<span>Gehihi AI<br>(Ctrl×2)</span></button>
-            <button class="rbtn-lg ${Ink().toolConfig.enabled ? 'active' : ''}" data-w-act="toggleInk">${window.icon('stylus', 20)}<span>Bút Lenovo<br>Chú thích</span></button>
-            <button class="rbtn-lg ${st.painterStyle ? (st.painterLocked ? 'painter-locked' : 'active') : ''}" data-w-painter="1" title="Nhấp 1 lần: sao chép 1 lượt • Nhấp đúp: giữ chổi sao chép liên tục">${window.icon('brush', 19)}<span>Chổi định<br>dạng${st.painterLocked ? ' 🔒' : ''}</span></button>
-            <button class="rbtn-lg" data-w-typeset="1" style="color:#0F766E;" title="Dọn dẹp văn bản (Word Typesetting)">${window.icon('typeset', 20)}<span>Dọn dẹp<br>văn bản ▾</span></button>
+            <button class="rbtn-lg" data-w-act="inlineAi" style="color:var(--accent);">${window.icon('ai', 19)}<span>Gehihi AI<br>(Ctrl×2)</span></button>
+            <button class="rbtn-lg ${Ink().toolConfig.enabled ? 'active' : ''}" data-w-act="toggleInk">${window.icon('stylus', 19)}<span>Bút Lenovo<br>Chú thích</span></button>
+            <button class="rbtn-lg ${st.painterStyle ? (st.painterLocked ? 'painter-locked' : 'active') : ''}" data-w-painter="1" title="Nhấp 1 lần: sao chép 1 lượt • Nhấp đúp: giữ chổi">${window.icon('brush', 18)}<span>Chổi định<br>dạng${st.painterLocked ? ' 🔒' : ''}</span></button>
+            <button class="rbtn-lg" data-w-typeset="1" style="color:#0F766E;" title="Dọn dẹp văn bản">${window.icon('typeset', 19)}<span>Dọn dẹp<br>văn bản ▾</span></button>
           </div>
           <div class="ribbon-group-label">Công cụ nhanh</div>
         </div>
         <div class="ribbon-group">
           <div class="ribbon-group-cols">
             <div class="ribbon-row">
-              <select class="rbtn-select" data-w-font style="width:120px;">${FONTS.map((f) => `<option value="${f}">${f}</option>`).join('')}</select>
-              <select class="rbtn-select" data-w-size style="width:48px;">${SIZES.map((s) => `<option value="${s}" ${s === 14 ? 'selected' : ''}>${s}</option>`).join('')}</select>
-              <button class="rbtn-sm" data-w-act="sizeUp"><b>A▲</b></button>
-              <button class="rbtn-sm" data-w-act="sizeDown">A▼</button>
-              <button class="rbtn-sm" data-w-act="clearFmt" title="Xóa định dạng">${window.icon('clearFmt', 15)}</button>
+              <button type="button" class="rbtn-select font-picker-btn" data-w-font-picker style="width:142px;text-align:left;font-family:${curFontStack};" title="28+ phông chữ Việt offline"><span>${S().escHtml(curFont)}</span><span>▾</span></button>
+              <select class="rbtn-select" data-w-size style="width:50px;">${SIZES.map((s) => `<option value="${s}" ${s === 14 ? 'selected' : ''}>${s}</option>`).join('')}</select>
+              <button class="rbtn-sm" data-w-act="sizeUp" title="Tăng cỡ chữ"><b>A▲</b></button>
+              <button class="rbtn-sm" data-w-act="sizeDown" title="Giảm cỡ chữ">A▼</button>
+              <button class="rbtn-sm" data-w-case="1" title="Đổi kiểu chữ HOA/thường"><b>Aa▾</b></button>
+              <button class="rbtn-sm" data-w-act="clearFmt" title="Xóa định dạng">${window.icon('clearFmt', 14)}</button>
             </div>
             <div class="ribbon-row">
-              <button class="rbtn-sm" data-w-cmd="bold"><b>B</b></button>
-              <button class="rbtn-sm" data-w-cmd="italic"><i>I</i></button>
-              <button class="rbtn-sm" data-w-cmd="underline"><u>U</u></button>
-              <button class="rbtn-sm" data-w-cmd="strikeThrough"><s>S</s></button>
-              <button class="rbtn-sm" data-w-act="insertLatex" title="Chèn công thức KaTeX (Ctrl+M)"><b>∑x²</b></button>
+              <button class="rbtn-sm" data-w-cmd="bold" title="Đậm (Ctrl+B)"><b>B</b></button>
+              <button class="rbtn-sm" data-w-cmd="italic" title="Nghiêng (Ctrl+I)"><i>I</i></button>
+              <div class="ribbon-split-btn">
+                <button class="rbtn-sm" data-w-cmd="underline" title="Gạch chân"><u>U</u></button>
+                <button class="rbtn-sm split-chev" data-w-ustyle="1" title="Kiểu gạch chân">▾</button>
+              </div>
+              <button class="rbtn-sm" data-w-cmd="strikeThrough" title="Gạch ngang"><s>S</s></button>
+              <button class="rbtn-sm" data-w-cmd="subscript" title="Chỉ số dưới (H₂O)">X<sub>2</sub></button>
+              <button class="rbtn-sm" data-w-cmd="superscript" title="Chỉ số trên (x²)">X<sup>2</sup></button>
+              <button class="rbtn-sm" data-w-wordart="1" title="Hiệu ứng chữ WordArt">${window.icon('wordArt', 15)}</button>
+              <button class="rbtn-sm" data-w-kerning="1" title="Khoảng cách ký tự (Kerning)"><b>AV▾</b></button>
               <button class="rcolor-btn" data-w-forecolor title="Màu chữ"><b style="font-size:13px;">A</b><span class="rcolor-bar" style="background:${st.textColor}"></span></button>
               <button class="rcolor-btn" data-w-hilite title="Tô sáng"><span style="font-size:11px;font-weight:700;background:${st.highlightColor};color:#111;padding:0 2px;">ab</span><span class="rcolor-bar" style="background:${st.highlightColor}"></span></button>
             </div>
           </div>
-          <div class="ribbon-group-label">Phông chữ</div>
+          <div class="ribbon-group-label">Phông chữ &amp; WordArt (28+ phông Việt)</div>
         </div>
         <div class="ribbon-group">
           <div class="ribbon-group-cols">
             <div class="ribbon-row">
-              <button class="rbtn-sm" data-w-cmd="insertUnorderedList">${window.icon('bullets', 15)}</button>
-              <button class="rbtn-sm" data-w-cmd="insertOrderedList">${window.icon('numbers', 15)}</button>
-              <button class="rbtn-sm" data-w-act="checklist">${window.icon('checkList', 15)}</button>
-              <button class="rbtn-sm" data-w-cmd="outdent">${window.icon('outdent', 15)}</button>
-              <button class="rbtn-sm" data-w-cmd="indent">${window.icon('indent', 15)}</button>
-              <select class="rbtn-select" data-w-spacing style="width:52px;"><option value="1.0">1.0</option><option value="1.15">1.15</option><option value="1.5" selected>1.5</option><option value="2.0">2.0</option></select>
+              <div class="ribbon-split-btn">
+                <button class="rbtn-sm" data-w-cmd="insertUnorderedList" title="Dấu đầu dòng">${window.icon('bullets', 14)}</button>
+                <button class="rbtn-sm split-chev" data-w-bulletmenu="1" title="8 kiểu đầu dòng">▾</button>
+              </div>
+              <div class="ribbon-split-btn">
+                <button class="rbtn-sm" data-w-cmd="insertOrderedList" title="Đánh số">${window.icon('numbers', 14)}</button>
+                <button class="rbtn-sm split-chev" data-w-nummenu="1" title="6 kiểu đánh số">▾</button>
+              </div>
+              <button class="rbtn-sm" data-w-act="checklist" title="Danh sách tick">${window.icon('checkList', 14)}</button>
+              <button class="rbtn-sm" data-w-cmd="outdent" title="Giảm lề">${window.icon('outdent', 14)}</button>
+              <button class="rbtn-sm" data-w-cmd="indent" title="Tăng lề">${window.icon('indent', 14)}</button>
+              <button class="rbtn-sm" data-w-act="sortAZ" title="Sắp xếp A→Z">${window.icon('sortAZ', 15)}</button>
+              <button class="rbtn-sm" data-w-spmenu="1" title="Giãn dòng &amp; Khoảng cách trước/sau đoạn">↕ Giãn▾</button>
             </div>
             <div class="ribbon-row">
-              <button class="rbtn-sm" data-w-cmd="justifyLeft">${window.icon('alignL', 15)}</button>
-              <button class="rbtn-sm" data-w-cmd="justifyCenter">${window.icon('alignC', 15)}</button>
-              <button class="rbtn-sm" data-w-cmd="justifyRight">${window.icon('alignR', 15)}</button>
-              <button class="rbtn-sm" data-w-cmd="justifyFull">${window.icon('alignJ', 15)}</button>
-              <button class="rbtn-sm" data-w-act="firstIndent">⇥ Đầu dòng</button>
-              <button class="rbtn-sm" data-w-style="callout">Hộp</button>
+              <button class="rbtn-sm" data-w-cmd="justifyLeft" title="Căn trái">${window.icon('alignL', 14)}</button>
+              <button class="rbtn-sm" data-w-cmd="justifyCenter" title="Căn giữa">${window.icon('alignC', 14)}</button>
+              <button class="rbtn-sm" data-w-cmd="justifyRight" title="Căn phải">${window.icon('alignR', 14)}</button>
+              <button class="rbtn-sm" data-w-cmd="justifyFull" title="Căn đều 2 bên">${window.icon('alignJ', 14)}</button>
+              <button class="rbtn-sm" data-w-act="distribute" title="Căn giãn đều dòng">${window.icon('distribute', 14)}</button>
+              <button class="rbtn-sm" data-w-indentmenu="1" title="Thụt đầu dòng, Thụt treo (Hanging Indent)">⇥ Lề▾</button>
+              <button class="rbtn-sm" data-w-pborder="1" title="Khung viền &amp; Nền đoạn văn">${window.icon('paraBorder', 14)}</button>
             </div>
           </div>
-          <div class="ribbon-group-label">Đoạn văn</div>
+          <div class="ribbon-group-label">Đoạn văn, Căn lề &amp; Danh sách</div>
         </div>
         <div class="ribbon-group">
-          <div class="ribbon-group-content styles-gallery">
+          <div class="ribbon-group-content styles-gallery ribbon-scroll-strip" style="max-width:360px;">
             <button class="style-tile" data-w-style="normal"><span class="st-preview" style="font-size:12px;">AaBb</span><span class="st-name">Normal</span></button>
-            <button class="style-tile" data-w-style="h1"><span class="st-preview" style="font-size:14px;font-weight:700;color:#185ABD;">AaBb</span><span class="st-name">Heading 1</span></button>
-            <button class="style-tile" data-w-style="h2"><span class="st-preview" style="font-size:13px;font-weight:700;color:#2B7CD3;">AaBb</span><span class="st-name">Heading 2</span></button>
-            <button class="style-tile" data-w-style="h3"><span class="st-preview" style="font-size:12px;font-weight:700;">AaBb</span><span class="st-name">Heading 3</span></button>
-            <button class="style-tile" data-w-style="quote"><span class="st-preview" style="font-size:11.5px;font-style:italic;color:#64748B;">"AaBb"</span><span class="st-name">Trích dẫn</span></button>
+            <button class="style-tile" data-w-style="noSpacing"><span class="st-preview" style="font-size:11.5px;letter-spacing:-0.3px;">AaBb</span><span class="st-name">Không giãn</span></button>
+            <button class="style-tile" data-w-style="title"><span class="st-preview" style="font-size:14.5px;font-weight:800;color:#0F172A;">AaBb</span><span class="st-name">Tiêu đề lớn</span></button>
+            <button class="style-tile" data-w-style="subtitle"><span class="st-preview" style="font-size:12px;color:#475569;">AaBb</span><span class="st-name">Phụ đề</span></button>
+            <button class="style-tile" data-w-style="h1"><span class="st-preview" style="font-size:13.5px;font-weight:700;color:#185ABD;">AaBb</span><span class="st-name">Heading 1</span></button>
+            <button class="style-tile" data-w-style="h2"><span class="st-preview" style="font-size:12.5px;font-weight:700;color:#2B7CD3;">AaBb</span><span class="st-name">Heading 2</span></button>
+            <button class="style-tile" data-w-style="h3"><span class="st-preview" style="font-size:11.5px;font-weight:700;">AaBb</span><span class="st-name">Heading 3</span></button>
+            <button class="style-tile" data-w-style="quote"><span class="st-preview" style="font-size:11px;font-style:italic;color:#64748B;">"AaBb"</span><span class="st-name">Trích dẫn</span></button>
+            <button class="style-tile" data-w-style="code"><span class="st-preview" style="font-size:10.5px;font-family:'JetBrains Mono',monospace;">&lt;code&gt;</span><span class="st-name">Khối Code</span></button>
           </div>
-          <div class="ribbon-group-label">Kiểu (Styles)</div>
+          <div class="ribbon-group-label">Kiểu (9 Styles WPS/Word)</div>
         </div>
         <div class="ribbon-group">
           <div class="ribbon-group-content">
-            <button class="rbtn-lg ${st.showFind ? 'active' : ''}" data-w-act="toggleFind">${window.icon('replace', 20)}<span>Tìm &amp;<br>Thay thế</span></button>
+            <button class="rbtn-lg ${st.showFind ? 'active' : ''}" data-w-act="toggleFind">${window.icon('replace', 19)}<span>Tìm &amp;<br>Thay thế</span></button>
           </div>
           <div class="ribbon-group-label">Soạn thảo</div>
         </div>`;
@@ -1437,7 +1992,8 @@
         <div class="ribbon-group"><div class="ribbon-group-content">
           <button class="rbtn-lg" data-w-act="coverPage" style="color:var(--accent);">${window.icon('cover', 20)}<span>Trang bìa<br>(4 mẫu)</span></button>
           <button class="rbtn-lg" data-w-act="pageBreak">${window.icon('pageBreak', 20)}<span>Ngắt trang</span></button>
-        </div><div class="ribbon-group-label">Trang</div></div>
+          <button class="rbtn-lg" data-w-act="dropCap">${window.icon('dropCap', 20)}<span>Drop Cap<br>Chữ lớn</span></button>
+        </div><div class="ribbon-group-label">Trang &amp; Báo chí</div></div>
         <div class="ribbon-group"><div class="ribbon-group-content">
           <button class="rbtn-lg" data-w-act="insertLatex" style="color:var(--accent);">${window.icon('latex', 22)}<span>LaTeX /<br>KaTeX</span></button>
           <button class="rbtn-lg" data-w-act="insertSymbol">${window.icon('symbol', 19)}<span>Ký tự<br>đặc biệt</span></button>
@@ -1445,15 +2001,18 @@
         </div><div class="ribbon-group-label">Toán học &amp; Mã</div></div>
         <div class="ribbon-group"><div class="ribbon-group-content">
           <button class="rbtn-lg" data-w-act="insertTable">${window.icon('table', 20)}<span>Bảng biểu</span></button>
+          <button class="rbtn-lg" data-w-act="insertShape">${window.icon('shape', 20)}<span>Hình khối<br>(49 mẫu)</span></button>
+          <button class="rbtn-lg" data-w-act="insertCallout">${window.icon('calloutIcon', 20)}<span>Hộp ghi chú<br>(5 kiểu)</span></button>
+          <button class="rbtn-lg" data-w-act="insertDivStamp">${window.icon('stamp', 20)}<span>Dấu &amp;<br>Kẻ trang trí</span></button>
+        </div><div class="ribbon-group-label">Khối, Hộp &amp; Con dấu</div></div>
+        <div class="ribbon-group"><div class="ribbon-group-content">
           <button class="rbtn-lg" data-w-act="insertImage">${window.icon('image', 20)}<span>Hình ảnh<br>SVG/PNG</span></button>
           <button class="rbtn-lg" data-w-act="insertChart">${window.icon('chart', 20)}<span>Biểu đồ</span></button>
           <button class="rbtn-lg" data-w-act="drawPad">${window.icon('pen', 20)}<span>Ký tên<br>Bút Lenovo</span></button>
-        </div><div class="ribbon-group-label">Minh họa &amp; Bút</div></div>
-        <div class="ribbon-group"><div class="ribbon-group-content">
           <button class="rbtn-lg" data-w-act="insertLink">${window.icon('link', 19)}<span>Liên kết</span></button>
           <button class="rbtn-lg" data-w-act="insertDate">${window.icon('calendar', 19)}<span>Ngày giờ</span></button>
           <button class="rbtn-lg" data-w-act="editHF">${window.icon('header', 19)}<span>Đầu/Chân</span></button>
-        </div><div class="ribbon-group-label">Tiện ích</div></div>`;
+        </div><div class="ribbon-group-label">Minh họa &amp; Tiện ích</div></div>`;
     } else if (st.activeTab === 'layout') {
       body = `
         <div class="ribbon-group"><div class="ribbon-group-cols">
@@ -1555,22 +2114,38 @@
         </div><div class="ribbon-group-label">Xuất tệp</div></div>`;
     } else if (st.activeTab === 'table') {
       body = `
+        <div class="ribbon-group"><div class="ribbon-group-cols">
+          <div class="ribbon-row">
+            <button class="rbtn-sm" data-t-act="addRowAbove">+ Dòng trên</button>
+            <button class="rbtn-sm" data-t-act="addRowBelow">+ Dòng dưới</button>
+            <button class="rbtn-sm" data-t-act="delRow" style="color:var(--danger);">− Dòng</button>
+          </div>
+          <div class="ribbon-row">
+            <button class="rbtn-sm" data-t-act="addColLeft">+ Cột trái</button>
+            <button class="rbtn-sm" data-t-act="addColRight">+ Cột phải</button>
+            <button class="rbtn-sm" data-t-act="delCol" style="color:var(--danger);">− Cột</button>
+          </div>
+        </div><div class="ribbon-group-label">Hàng &amp; Cột</div></div>
+        <div class="ribbon-group"><div class="ribbon-group-cols">
+          <div class="ribbon-row">
+            <button class="rbtn-sm" data-t-act="mergeRight">Gộp phải</button>
+            <button class="rbtn-sm" data-t-act="mergeDown">Gộp dưới</button>
+            <button class="rbtn-sm" data-t-act="splitCell">Tách ô</button>
+          </div>
+          <div class="ribbon-row">
+            <button class="rbtn-sm" data-t-act="vTop">Dọc: Trên</button>
+            <button class="rbtn-sm" data-t-act="vMid">Giữa</button>
+            <button class="rbtn-sm" data-t-act="vBot">Dưới</button>
+          </div>
+        </div><div class="ribbon-group-label">Gộp ô &amp; Căn dọc</div></div>
+        <div class="ribbon-group"><div class="ribbon-group-content" style="gap:5px;">
+          ${TABLE_STYLES.map((ts) => `<button type="button" class="tbl-style-chip" data-t-style="${ts.id}" title="${ts.label}"><span style="display:block;height:8px;background:${ts.headBg};border-bottom:1px solid ${ts.border};"></span><span style="display:block;height:6px;background:${ts.stripe === 'transparent' ? '#FFF' : ts.stripe};"></span></button>`).join('')}
+        </div><div class="ribbon-group-label">6 Mẫu Thiết kế bảng</div></div>
         <div class="ribbon-group"><div class="ribbon-group-content">
-          <button class="rbtn-sm" data-t-act="addRowAbove">+ Dòng trên</button>
-          <button class="rbtn-sm" data-t-act="addRowBelow">+ Dòng dưới</button>
-          <button class="rbtn-sm" data-t-act="delRow" style="color:var(--danger);">− Xóa dòng</button>
-        </div><div class="ribbon-group-label">Hàng</div></div>
-        <div class="ribbon-group"><div class="ribbon-group-content">
-          <button class="rbtn-sm" data-t-act="addColLeft">+ Cột trái</button>
-          <button class="rbtn-sm" data-t-act="addColRight">+ Cột phải</button>
-          <button class="rbtn-sm" data-t-act="delCol" style="color:var(--danger);">− Xóa cột</button>
-        </div><div class="ribbon-group-label">Cột</div></div>
-        <div class="ribbon-group"><div class="ribbon-group-content">
-          <button class="rbtn-sm" data-t-act="headerShade">Tô tiêu đề</button>
-          <button class="rbtn-sm" data-w-cellcolor>Màu nền ô</button>
+          <button class="rbtn-sm" data-w-cellcolor>Màu ô</button>
           <button class="rbtn-sm" data-t-act="borderless">Viền mờ</button>
           <button class="rbtn-sm" data-t-act="delTable" style="color:var(--danger);">Xóa bảng</button>
-        </div><div class="ribbon-group-label">Thiết kế bảng</div></div>`;
+        </div><div class="ribbon-group-label">Tùy chỉnh</div></div>`;
     }
 
     return `
@@ -1592,7 +2167,9 @@
     ribbonHost.innerHTML = buildRibbonHtml(file);
 
     ribbonHost.querySelector('[data-w-open-file]').onclick = () => A().openBackstage();
-    ribbonHost.querySelectorAll('.ribbon-body button').forEach((b) => { b.onpointerdown = (e) => e.preventDefault(); });
+    ribbonHost.querySelectorAll('.ribbon-body button').forEach((b) => {
+      b.onpointerdown = (e) => { saveSelection(file, mountEl); e.preventDefault(); };
+    });
     ribbonHost.querySelectorAll('[data-w-tab]').forEach((t) => {
       t.onclick = () => { st.activeTab = t.dataset.wTab; st.ribbonCollapsed = false; mountRibbon(ribbonHost, mountEl, file); };
     });
@@ -1605,6 +2182,139 @@
     ribbonHost.querySelectorAll('[data-w-act]').forEach((b) => { b.onclick = () => runAction(b.dataset.wAct, file, mountEl); });
     ribbonHost.querySelectorAll('[data-w-ai]').forEach((b) => {
       b.onclick = () => openDocAiPreviewModal({ task: b.dataset.wAi, selectedText: '', file, mountEl });
+    });
+
+    // Visual 28-Font Picker
+    const fpBtn = ribbonHost.querySelector('[data-w-font-picker]');
+    if (fpBtn) fpBtn.onclick = () => {
+      saveSelection(file, mountEl);
+      if (F()) F().openPicker({
+        anchorEl: fpBtn,
+        currentFont: st.currentFont || 'Times New Roman',
+        onSelect: (entry) => applyFontFamily(entry, file, mountEl)
+      });
+    };
+
+    // Change Case (Aa▾)
+    const caseBtn = ribbonHost.querySelector('[data-w-case]');
+    if (caseBtn) caseBtn.onclick = () => openMenuPopover(caseBtn, 'w-case-pop', `
+      <button type="button" data-case="upper"><b>CHỮ HOA</b> (UPPERCASE)</button>
+      <button type="button" data-case="lower">chữ thường (lowercase)</button>
+      <button type="button" data-case="title">Viết Hoa Đầu Mỗi Từ</button>
+      <button type="button" data-case="sentence">Viết hoa chữ đầu câu</button>
+      <button type="button" data-case="toggle">đẢO hOA / tHƯỜNG</button>
+    `, (pop, close) => {
+      pop.querySelectorAll('[data-case]').forEach((b) => { b.onclick = () => { applyChangeCase(b.dataset.case, file, mountEl); close(); }; });
+    });
+
+    // Underline Styles (U▾)
+    const uBtn = ribbonHost.querySelector('[data-w-ustyle]');
+    if (uBtn) uBtn.onclick = () => openMenuPopover(uBtn, 'w-ustyle-pop', `
+      <button type="button" data-us="single"><span style="text-decoration:underline;">Gạch chân đơn</span></button>
+      <button type="button" data-us="double"><span style="text-decoration:underline double;">Gạch chân đôi (Double)</span></button>
+      <button type="button" data-us="wavy"><span style="text-decoration:underline wavy;">Gạch lượn sóng (Wavy)</span></button>
+      <button type="button" data-us="dashed"><span style="text-decoration:underline dashed;">Gạch nét đứt (Dashed)</span></button>
+      <button type="button" data-us="dotted"><span style="text-decoration:underline dotted;">Gạch chấm (Dotted)</span></button>
+      <button type="button" data-us="redWavy"><span style="text-decoration:underline wavy #DC2626;">Gạch sóng đỏ nhấn mạnh</span></button>
+      <button type="button" data-us="none">Bỏ gạch chân</button>
+    `, (pop, close) => {
+      pop.querySelectorAll('[data-us]').forEach((b) => { b.onclick = () => { applyUnderlineStyle(b.dataset.us, file, mountEl); close(); }; });
+    });
+
+    // WordArt Text Effects (A✨)
+    const waBtn = ribbonHost.querySelector('[data-w-wordart]');
+    if (waBtn) waBtn.onclick = () => openMenuPopover(waBtn, 'w-wordart-pop', WORDART_EFFECTS.map((ef) => `
+      <button type="button" data-wa="${ef.id}"><span style="font-size:15px;${ef.preview}">Abc</span><span style="font-size:11.5px;margin-left:auto;color:var(--text-secondary);">${ef.label}</span></button>
+    `).join(''), (pop, close) => {
+      pop.querySelectorAll('[data-wa]').forEach((b) => { b.onclick = () => { applyTextEffect(b.dataset.wa, file, mountEl); close(); }; });
+    });
+
+    // Character Spacing / Kerning (AV▾)
+    const kBtn = ribbonHost.querySelector('[data-w-kerning]');
+    if (kBtn) kBtn.onclick = () => openMenuPopover(kBtn, 'w-kern-pop', `
+      <button type="button" data-kern="-0.6px"><span style="letter-spacing:-0.6px;">Co hẹp (−0.6px)</span></button>
+      <button type="button" data-kern="0px"><span>Bình thường (0px)</span></button>
+      <button type="button" data-kern="0.8px"><span style="letter-spacing:0.8px;">Thoáng (+0.8px)</span></button>
+      <button type="button" data-kern="2px"><span style="letter-spacing:2px;">Rộng (+2px)</span></button>
+      <button type="button" data-kern="4px"><span style="letter-spacing:4px;">Rất rộng (+4px)</span></button>
+    `, (pop, close) => {
+      pop.querySelectorAll('[data-kern]').forEach((b) => { b.onclick = () => { applyInlineSpanStyle({ letterSpacing: b.dataset.kern }, '', file, mountEl); close(); }; });
+    });
+
+    // Multi-style Bullets (•▾)
+    const bulBtn = ribbonHost.querySelector('[data-w-bulletmenu]');
+    if (bulBtn) bulBtn.onclick = () => openMenuPopover(bulBtn, 'w-bul-pop', `
+      <div class="sym-cat-title" style="margin:2px 6px 4px;">8 kiểu đầu dòng (Bullets)</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;">
+        ${[['disc', '•', 'Tròn đặc'], ['circle', '○', 'Tròn rỗng'], ['square', '■', 'Vuông'], ['diamond', '◆', 'Kim cương'], ['arrow', '➤', 'Mũi tên'], ['check', '✓', 'Dấu tích'], ['star', '★', 'Ngôi sao'], ['tri', '▸', 'Tam giác']].map(([k, ch, lbl]) => `<button type="button" data-bul="${k}" title="${lbl}" style="justify-content:center;font-size:16px;height:36px;">${ch}</button>`).join('')}
+      </div>
+    `, (pop, close) => {
+      pop.querySelectorAll('[data-bul]').forEach((b) => { b.onclick = () => { applyBulletStyle(b.dataset.bul, file, mountEl); close(); }; });
+    });
+
+    // Multi-style Numbering (1.▾)
+    const numBtn = ribbonHost.querySelector('[data-w-nummenu]');
+    if (numBtn) numBtn.onclick = () => openMenuPopover(numBtn, 'w-num-pop', `
+      <button type="button" data-num="decimal">1, 2, 3 (Số thường)</button>
+      <button type="button" data-num="decimal-leading-zero">01, 02, 03 (Hai chữ số)</button>
+      <button type="button" data-num="upper-roman">I, II, III (La Mã hoa)</button>
+      <button type="button" data-num="lower-roman">i, ii, iii (La Mã thường)</button>
+      <button type="button" data-num="upper-alpha">A, B, C (Chữ hoa)</button>
+      <button type="button" data-num="lower-alpha">a, b, c (Chữ thường)</button>
+    `, (pop, close) => {
+      pop.querySelectorAll('[data-num]').forEach((b) => { b.onclick = () => { applyNumberStyle(b.dataset.num, file, mountEl); close(); }; });
+    });
+
+    // Line & Paragraph Spacing Menu (Before/After + 8 Line Heights)
+    const spBtn = ribbonHost.querySelector('[data-w-spmenu]');
+    if (spBtn) spBtn.onclick = () => openMenuPopover(spBtn, 'w-sp-pop', `
+      <div class="sym-cat-title" style="margin:2px 6px 4px;">Giãn dòng (Line Height)</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-bottom:6px;">
+        ${['1.0', '1.15', '1.3', '1.5', '1.75', '2.0', '2.5', '3.0'].map((lh) => `<button type="button" data-lh="${lh}" style="justify-content:center;font-size:11.5px;">${lh}</button>`).join('')}
+      </div>
+      <div class="sym-cat-title" style="margin:4px 6px;">Khoảng cách Trước đoạn (Before)</div>
+      <div style="display:flex;gap:3px;margin-bottom:6px;">
+        ${['0pt', '6pt', '12pt', '18pt', '24pt'].map((v) => `<button type="button" data-mt="${v}" style="justify-content:center;font-size:11px;padding:4px 6px;">${v}</button>`).join('')}
+      </div>
+      <div class="sym-cat-title" style="margin:4px 6px;">Khoảng cách Sau đoạn (After)</div>
+      <div style="display:flex;gap:3px;margin-bottom:6px;">
+        ${['0pt', '6pt', '8pt', '12pt', '18pt'].map((v) => `<button type="button" data-mb="${v}" style="justify-content:center;font-size:11px;padding:4px 6px;">${v}</button>`).join('')}
+      </div>
+      <button type="button" data-sp-reset="1" style="color:var(--accent);font-weight:600;">Xóa giãn trước/sau (No Spacing)</button>
+    `, (pop, close) => {
+      pop.querySelectorAll('[data-lh]').forEach((b) => { b.onclick = () => { applyParagraphSpacing('lineHeight', b.dataset.lh, file, mountEl); close(); }; });
+      pop.querySelectorAll('[data-mt]').forEach((b) => { b.onclick = () => { applyParagraphSpacing('marginTop', b.dataset.mt, file, mountEl); close(); }; });
+      pop.querySelectorAll('[data-mb]').forEach((b) => { b.onclick = () => { applyParagraphSpacing('marginBottom', b.dataset.mb, file, mountEl); close(); }; });
+      pop.querySelector('[data-sp-reset]').onclick = () => { applyParagraphSpacing('reset', '', file, mountEl); close(); };
+    });
+
+    // Indentation Menu (First-line / Hanging / Block)
+    const indBtn = ribbonHost.querySelector('[data-w-indentmenu]');
+    if (indBtn) indBtn.onclick = () => openMenuPopover(indBtn, 'w-ind-pop', `
+      <button type="button" data-ind="first">⇥ Thụt đầu dòng (1.27 cm)</button>
+      <button type="button" data-ind="hanging">↩ Thụt dòng thứ 2 (Hanging Indent)</button>
+      <button type="button" data-ind="block">‖ Thụt khối trích dẫn 2 bên (1.2 cm)</button>
+      <button type="button" data-ind="plus">+ Tăng thụt đầu dòng (+0.5 cm)</button>
+      <button type="button" data-ind="clear">✕ Xóa thụt lề đoạn</button>
+    `, (pop, close) => {
+      pop.querySelectorAll('[data-ind]').forEach((b) => { b.onclick = () => { applyIndentMode(b.dataset.ind, file, mountEl); close(); }; });
+    });
+
+    // Paragraph Borders & Pastel Shading
+    const pbBtn = ribbonHost.querySelector('[data-w-pborder]');
+    if (pbBtn) pbBtn.onclick = () => openMenuPopover(pbBtn, 'w-pb-pop', `
+      <button type="button" data-pb="box">▭ Đóng khung viền đơn quanh đoạn</button>
+      <button type="button" data-pb="shadowBox">❐ Khung đổ bóng nổi</button>
+      <button type="button" data-pb="leftBar">▍ Viền trái nhấn mạnh xanh</button>
+      <button type="button" data-pb="topBottom">═ Viền trên &amp; dưới đoạn</button>
+      <button type="button" data-pb="bottomLine">＿ Đường kẻ chân đoạn</button>
+      <div class="sym-cat-title" style="margin:6px 6px 4px;">Tô nền đoạn (Shading)</div>
+      <div style="display:flex;gap:5px;padding:0 6px 6px;">
+        ${['#EFF6FF', '#FEF9C3', '#ECFDF5', '#FCE7F3', '#F5F3FF', '#F1F5F9'].map((hx) => `<button type="button" class="swatch" data-pb="bg:${hx}" style="background:${hx};"></button>`).join('')}
+      </div>
+      <button type="button" data-pb="clear" style="color:var(--danger);">✕ Xóa khung &amp; màu nền đoạn</button>
+    `, (pop, close) => {
+      pop.querySelectorAll('[data-pb]').forEach((b) => { b.onclick = () => { applyParagraphBorder(b.dataset.pb, file, mountEl); close(); }; });
     });
 
     // Format Painter: single click vs double click (continuous lock)
@@ -1628,31 +2338,34 @@
     ribbonHost.querySelectorAll('[data-w-style]').forEach((b) => {
       b.onclick = () => {
         const k = b.dataset.wStyle;
-        if (k === 'normal') exec('formatBlock', 'P', file, mountEl);
+        if (k === 'normal') { exec('formatBlock', 'P', file, mountEl); applyParagraphSpacing('lineHeight', '1.5', file, mountEl); }
+        else if (k === 'noSpacing') { exec('formatBlock', 'P', file, mountEl); applyParagraphSpacing('reset', '', file, mountEl); }
+        else if (k === 'title') {
+          exec('formatBlock', 'H1', file, mountEl);
+          const blk = getCurrentBlock(mountEl);
+          if (blk) { blk.style.fontSize = '24pt'; blk.style.textAlign = 'center'; blk.style.color = '#0F172A'; pushSnapshot(file, mountEl, true); syncFromDom(file, mountEl); }
+        }
+        else if (k === 'subtitle') {
+          exec('formatBlock', 'P', file, mountEl);
+          const blk = getCurrentBlock(mountEl);
+          if (blk) { blk.style.fontSize = '15pt'; blk.style.textAlign = 'center'; blk.style.color = '#475569'; blk.style.fontStyle = 'italic'; pushSnapshot(file, mountEl, true); syncFromDom(file, mountEl); }
+        }
         else if (k === 'h1') exec('formatBlock', 'H1', file, mountEl);
         else if (k === 'h2') exec('formatBlock', 'H2', file, mountEl);
         else if (k === 'h3') exec('formatBlock', 'H3', file, mountEl);
         else if (k === 'quote') exec('formatBlock', 'BLOCKQUOTE', file, mountEl);
-        else if (k === 'callout') insertHtmlAtCursor('<div class="callout-box"><strong>Ghi chú nổi bật:</strong> Nhập nội dung tại đây...</div><p><br></p>', file, mountEl);
+        else if (k === 'code') insertHtmlAtCursor('<pre class="doc-code-block">// Nhập đoạn mã nguồn...</pre><p><br></p>', file, mountEl);
+        else if (k === 'callout') openCalloutPickerModal(file, mountEl);
       };
     });
     ribbonHost.querySelectorAll('[data-t-act]').forEach((b) => { b.onclick = () => tableAction(b.dataset.tAct, file, mountEl); });
+    ribbonHost.querySelectorAll('[data-t-style]').forEach((b) => { b.onclick = () => applyTableStylePreset(b.dataset.tStyle, file, mountEl); });
 
-    const fontSel = ribbonHost.querySelector('[data-w-font]');
-    if (fontSel) fontSel.onchange = () => exec('fontName', fontSel.value, file, mountEl);
     const sizeSel = ribbonHost.querySelector('[data-w-size]');
     if (sizeSel) sizeSel.onchange = () => applyFontSizePt(Number(sizeSel.value), file, mountEl);
-    const spSel = ribbonHost.querySelector('[data-w-spacing]');
-    if (spSel) spSel.onchange = () => {
-      restoreSelection(file, mountEl);
-      const blk = getCurrentBlock(mountEl);
-      const ed = getEditorEl(mountEl);
-      if (blk) blk.style.lineHeight = spSel.value; else if (ed) ed.style.lineHeight = spSel.value;
-      pushSnapshot(file, mountEl, true); syncFromDom(file, mountEl);
-    };
 
     const foreBtn = ribbonHost.querySelector('[data-w-forecolor]');
-    if (foreBtn) foreBtn.onclick = () => showColorPopover(foreBtn, (c) => { st.textColor = c === 'transparent' ? '#000000' : c; exec('foreColor', st.textColor, file, mountEl); foreBtn.querySelector('.rcolor-bar').style.background = st.textColor; }, 'Màu chữ');
+    if (foreBtn) foreBtn.onclick = () => showColorPopover(foreBtn, (c) => { st.textColor = c === 'transparent' ? '#000000' : c; exec('foreColor', st.textColor, file, mountEl); foreBtn.querySelector('.rcolor-bar').style.background = st.textColor; }, 'Màu chữ (32 màu)');
     const hilBtn = ribbonHost.querySelector('[data-w-hilite]');
     if (hilBtn) hilBtn.onclick = () => showColorPopover(hilBtn, (c) => { st.highlightColor = c; exec('hiliteColor', c, file, mountEl); hilBtn.querySelector('.rcolor-bar').style.background = c === 'transparent' ? '#FFFFFF' : c; }, 'Tô sáng chữ');
     const cellBtn = ribbonHost.querySelector('[data-w-cellcolor]');
@@ -2235,6 +2948,18 @@
       case 'sizeDown': adjustFontSize(-2, file, mountEl); break;
       case 'clearFmt': exec('removeFormat', null, file, mountEl); break;
       case 'checklist': insertHtmlAtCursor('<ul class="checklist"><li><input type="checkbox"> Đầu việc mới</li></ul><p><br></p>', file, mountEl); break;
+      case 'distribute': {
+        restoreSelection(file, mountEl);
+        getSelectedTopBlocks(mountEl).forEach((blk) => { blk.style.textAlign = 'justify'; blk.style.textAlignLast = 'justify'; });
+        pushSnapshot(file, mountEl, true); syncFromDom(file, mountEl);
+        A().toast('✓ Đã căn giãn đều dòng (Distribute).');
+        break;
+      }
+      case 'sortAZ': sortSelectedParagraphs(file, mountEl); break;
+      case 'dropCap': toggleDropCap(file, mountEl); break;
+      case 'insertShape': openDocsShapePicker(file, mountEl); break;
+      case 'insertCallout': openCalloutPickerModal(file, mountEl); break;
+      case 'insertDivStamp': openDividerStampModal(file, mountEl); break;
       case 'firstIndent': {
         restoreSelection(file, mountEl);
         const blk = getCurrentBlock(mountEl);
@@ -2455,6 +3180,14 @@
       { label: 'Dọn dẹp văn bản toàn bộ (Typesetting 1 chạm)', group: 'Docs', icon: 'typeset', keywords: 'typeset don dep chuan hoa', act: () => runTypesetOperation('all', file, mountEl) },
       { label: 'Chèn công thức toán học KaTeX / LaTeX', group: 'Docs', icon: 'latex', shortcut: 'Ctrl+M', keywords: 'latex katex math toan cong thuc', act: () => runAction('insertLatex', file, mountEl) },
       { label: 'Chèn Trang bìa (4 mẫu)', group: 'Docs', icon: 'cover', keywords: 'cover page trang bia', act: () => runAction('coverPage', file, mountEl) },
+      { label: 'Bật / Tắt Chữ lớn đầu đoạn (Drop Cap)', group: 'Docs', icon: 'dropCap', keywords: 'drop cap chu lon bao chi', act: () => runAction('dropCap', file, mountEl) },
+      { label: 'Thụt dòng thứ 2 (Hanging Indent)', group: 'Docs', icon: 'indent', keywords: 'hanging indent thut treo tham khao', act: () => applyIndentMode('hanging', file, mountEl) },
+      { label: 'Căn giãn đều dòng (Distribute)', group: 'Docs', icon: 'distribute', keywords: 'distribute can gian deu', act: () => runAction('distribute', file, mountEl) },
+      { label: 'Đổi chữ thành CHỮ HOA (UPPERCASE)', group: 'Docs', icon: 'fontIcon', keywords: 'uppercase chu hoa change case', act: () => applyChangeCase('upper', file, mountEl) },
+      { label: 'Sắp xếp danh sách / đoạn văn A→Z', group: 'Docs', icon: 'sortAZ', keywords: 'sort az sap xep', act: () => runAction('sortAZ', file, mountEl) },
+      { label: 'Chèn Hình khối Vector vào Docs (49 mẫu)', group: 'Docs', icon: 'shape', keywords: 'shape hinh khoi vector', act: () => runAction('insertShape', file, mountEl) },
+      { label: 'Chèn Hộp ghi chú Callout (5 kiểu)', group: 'Docs', icon: 'calloutIcon', keywords: 'callout hop ghi chu', act: () => runAction('insertCallout', file, mountEl) },
+      { label: 'Chèn Đường phân cách / Con dấu (Stamps)', group: 'Docs', icon: 'stamp', keywords: 'stamp con dau divider ke ngang', act: () => runAction('insertDivStamp', file, mountEl) },
       { label: 'Chèn / Cập nhật Mục lục tự động (Auto TOC)', group: 'Docs', icon: 'toc', keywords: 'toc muc luc', act: () => runAction('autoToc', file, mountEl) },
       { label: 'Chèn Chú thích chân trang (Footnote)', group: 'Docs', icon: 'footnote', keywords: 'footnote chu thich chan trang', act: () => runAction('insertFootnote', file, mountEl) },
       { label: 'Bật / Tắt Chế độ bảo vệ mắt (Eye Care)', group: 'Docs', icon: 'eyeCare', keywords: 'eye protection bao ve mat xanh', act: () => runAction('toggleEyeCare', file, mountEl) },

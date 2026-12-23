@@ -1,7 +1,7 @@
 /* Crisp offline Fluent 2 inline SVG icon library (v3.0) */
 (function () {
   const S = {
-    hub: '<svg viewBox="0 0 28 28" width="{s}" height="{s}"><rect x="1" y="1" width="26" height="26" rx="7" fill="#0F6CBD"/><path d="M16.5 1h4.5a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6h-4.5z" fill="#EA580C"/><rect x="3.5" y="3.5" width="16.5" height="21" rx="4.5" fill="#FFFFFF"/><path d="M12.2 9.2c-2.9 0-5.1 2.1-5.1 4.8s2.2 4.8 5.1 4.8c2.2 0 4-1.3 4.6-3.1h-4.6v-2.4h7.1v1.1c0 4.1-3.1 7.1-7.1 7.1-4.3 0-7.7-3.3-7.7-7.5s3.4-7.5 7.7-7.5c2 0 3.9.8 5.2 2.1l-1.9 1.9c-.9-.8-2-1.3-3.3-1.3z" fill="#0F6CBD"/><path d="M21.5 9.2l2.3 2.3-7.5 7.5-2.3-2.3z" fill="#1E293B"/><path d="M14 16.7l2.3 2.3-3.1.8z" fill="#F59E0B"/></svg>',
+    hub: '<img src="img/gehihi-logo.png" width="{s}" height="{s}" class="gehihi-brand-avatar" style="width:{s}px;height:{s}px;border-radius:24%;object-fit:cover;flex-shrink:0;box-shadow:0 2px 6px rgba(6,9,19,0.35);" alt="Gehihi">',
     wordBadge: '<svg viewBox="0 0 28 28" width="{s}" height="{s}"><rect x="7" y="3" width="18" height="22" rx="3" fill="#2B7CD3"/><rect x="10" y="8" width="12" height="2" rx="1" fill="#BFDBFE"/><rect x="10" y="13" width="12" height="2" rx="1" fill="#BFDBFE"/><rect x="10" y="18" width="9" height="2" rx="1" fill="#BFDBFE"/><rect x="2" y="6" width="14" height="16" rx="3" fill="#185ABD"/><path d="M5.2 10h1.7l1.2 5.4L9.5 10h1.6l1.3 5.4L13.7 10h1.6l-2 8h-1.6l-1.4-5.2L9 18H7.3l-2.1-8z" fill="#FFF"/></svg>',
     pptBadge: '<svg viewBox="0 0 28 28" width="{s}" height="{s}"><circle cx="16.5" cy="14" r="9.5" fill="#D24726"/><path d="M16.5 4.5A9.5 9.5 0 0 1 26 14h-9.5V4.5z" fill="#F29E74"/><rect x="2" y="6" width="14" height="16" rx="3" fill="#C43E1C"/><path d="M6.2 10h3.3c1.8 0 2.9 1 2.9 2.6s-1.1 2.7-3 2.7H7.9V18H6.2v-8zm1.7 1.4v2.5h1.5c.8 0 1.3-.4 1.3-1.25s-.5-1.25-1.3-1.25H7.9z" fill="#FFF"/></svg>',
     pdfBadge: '<svg viewBox="0 0 28 28" width="{s}" height="{s}"><rect x="7" y="3" width="18" height="22" rx="3" fill="#EF4444"/><path d="M12 9h8M12 14h8M12 19h5" stroke="#FECACA" stroke-width="2" stroke-linecap="round"/><rect x="2" y="6" width="14" height="16" rx="3" fill="#B91C1C"/><text x="3.7" y="16.4" font-size="5.6" font-weight="800" fill="#FFF" font-family="Arial,sans-serif">PDF</text></svg>',
@@ -118,13 +118,24 @@
     footnote: '<rect x="4" y="3" width="16" height="18" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 8h8M8 12h6M7 17h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><text x="14.5" y="13.5" font-size="6" font-weight="800" fill="currentColor">1</text>',
     eyeCare: '<path d="M12 3c-2 4.5-6 6-6 10.5A6 6 0 0 0 18 13.5C18 9 14 7.5 12 3z" fill="currentColor" opacity="0.2"/><path d="M12 3c-2 4.5-6 6-6 10.5A6 6 0 0 0 18 13.5C18 9 14 7.5 12 3zM9.5 15c.5 1.2 1.5 2 2.8 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
     twoPages: '<rect x="2.5" y="4" width="8.5" height="16" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="13" y="4" width="8.5" height="16" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 8h3.5M5 11.5h3.5M15.5 8H19M15.5 11.5H19" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>',
-    trackChanges: '<path d="M4 7h10M4 12h6M4 17h8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="m14.5 15.5 2 2 4-4" fill="none" stroke="#0F766E" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 6l4 4m0-4-4 4" stroke="#DC2626" stroke-width="1.7" stroke-linecap="round"/>'
+    trackChanges: '<path d="M4 7h10M4 12h6M4 17h8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="m14.5 15.5 2 2 4-4" fill="none" stroke="#0F766E" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 6l4 4m0-4-4 4" stroke="#DC2626" stroke-width="1.7" stroke-linecap="round"/>',
+    /* New v6.0 WPS / Word & Slides Icons */
+    distribute: '<path d="M4 6h16M4 10h16M4 14h16M4 18h16M6 4v16M18 4v16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+    dropCap: '<rect x="3" y="4" width="8" height="9" rx="1" fill="currentColor" opacity="0.2"/><text x="4.5" y="12" font-size="9.5" font-weight="800" fill="currentColor" font-family="Georgia">A</text><path d="M13 6h8M13 10h8M3 16h18M3 20h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+    flipV: '<path d="M4 12h16M8 4l4 5 4-5H8zM8 20l4-5 4 5H8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
+    stamp: '<path d="M5 18h14M6 15h12v-2a2 2 0 0 0-2-2h-2.2l.7-3.5a2.5 2.5 0 1 0-5 0L10.2 11H8a2 2 0 0 0-2 2v2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
+    divider: '<path d="M3 12h6M15 12h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m12 8.5 2.5 3.5-2.5 3.5L9.5 12 12 8.5z" fill="currentColor"/>',
+    sortAZ: '<path d="M6 5v14m0 0-2.5-2.5M6 19l2.5-2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><text x="11.5" y="10.5" font-size="7.5" font-weight="800" fill="currentColor">A</text><text x="11.5" y="19" font-size="7.5" font-weight="800" fill="currentColor">Z</text>',
+    wordArt: '<text x="3" y="18" font-size="15" font-weight="900" fill="none" stroke="currentColor" stroke-width="1.4" font-family="Georgia">A</text><path d="M18 4l1 3 3 1-3 1-1 3-1-3-3-1 3-1 1-3z" fill="currentColor"/>',
+    paraBorder: '<rect x="3" y="4" width="18" height="16" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.5 1.5"/><path d="M7 9h10M7 13h10M7 17h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+    fontIcon: '<text x="3" y="18" font-size="15" font-weight="700" fill="currentColor" font-family="Georgia">T</text><path d="M15 10h6M18 10v8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+    calloutIcon: '<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-4 3v-3H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 8v4M12 14.5h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'
   };
 
   window.icon = function (name, size = 18) {
     const raw = S[name];
     if (!raw) return '';
-    if (raw.startsWith('<svg')) return raw.replace(/\{s\}/g, String(size));
+    if (raw.startsWith('<svg') || raw.startsWith('<img')) return raw.replace(/\{s\}/g, String(size));
     return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" style="flex-shrink:0">${raw}</svg>`;
   };
 })();
