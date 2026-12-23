@@ -1,5 +1,5 @@
 /* ============================================================================
-   Office PC Storage Engine v3.0
+   Gehihi Office PC Storage Engine v5.0
    Virtual File System, Color Tags, Version Snapshots, PIN Lock, 14 Templates
    ============================================================================ */
 (function () {
@@ -102,11 +102,13 @@
       paperSize: opts.paperSize || 'A4',
       orientation: opts.orientation || 'portrait',
       margins: opts.margins || 'normal',
+      customMarginsCm: opts.customMarginsCm || null,
       columns: opts.columns || 1,
       pageColor: opts.pageColor || '#FFFFFF',
       pageBorder: opts.pageBorder || 'none', // none | single | double | art
       watermark: opts.watermark || '',
       comments: opts.comments || [],
+      footnotes: opts.footnotes || [],
       inkStrokes: opts.inkStrokes || [],
       inkVisible: opts.inkVisible !== false
     };
@@ -142,7 +144,7 @@
     {
       id: 'w-blank', type: 'word', name: 'Tài liệu trống', desc: 'Trang A4 chuẩn Microsoft Word',
       color: '#FFFFFF', accent: '#185ABD',
-      create: () => defaultWordData('<p>Bắt đầu nhập nội dung tại đây...</p>', { margins: 'normal', footer: 'Office PC • Tài liệu' })
+      create: () => defaultWordData('<p>Bắt đầu nhập nội dung tại đây...</p>', { margins: 'normal', footer: 'Gehihi Office PC • Tài liệu' })
     },
     {
       id: 'w-cong-van', type: 'word', name: 'Công văn hành chính VN', desc: 'Chuẩn Nghị định 30 (Quốc hiệu, tiêu ngữ)',
@@ -198,7 +200,7 @@
   <tr><td>Quý IV</td><td>160</td><td>175</td><td>109%</td></tr>
 </table>
 <h2>3. Đề xuất kế hoạch tiếp theo</h2>
-<ul><li>Mở rộng đào tạo sử dụng bộ công cụ Office PC trên máy tính bảng.</li><li>Tối ưu hóa quy trình phê duyệt nội bộ và sao lưu định kỳ.</li></ul>`, { header: 'Báo cáo tổng kết chiến lược 2027', footer: 'Tài liệu lưu hành nội bộ' })
+<ul><li>Mở rộng đào tạo sử dụng bộ công cụ Gehihi Office PC trên máy tính bảng.</li><li>Tối ưu hóa quy trình phê duyệt nội bộ và sao lưu định kỳ.</li></ul>`, { header: 'Báo cáo tổng kết chiến lược 2027', footer: 'Tài liệu lưu hành nội bộ' })
     },
     {
       id: 'w-contract', type: 'word', name: 'Hợp đồng dịch vụ', desc: 'Điều khoản 2 bên, chữ ký chuẩn',
@@ -332,7 +334,7 @@
               makeEl({ type: 'text', x: 86, y: 162, w: 348, h: 42, text: '⚠ Thách thức hiện tại', fontSize: 22, bold: true, color: '#B91C1C' }),
               makeEl({ type: 'text', x: 86, y: 218, w: 348, h: 210, text: '• Giao diện mobile bị cắt giảm nhiều tính năng.\n• Khó chỉnh sửa bảng, bố cục và biểu đồ.\n• Phụ thuộc Internet và tài khoản đám mây.', fontSize: 18, color: '#374151' }),
               makeEl({ type: 'shape', shape: 'roundRect', x: 500, y: 135, w: 400, h: 320, fill: '#ECFDF5', stroke: '#A7F3D0', strokeWidth: 2, radius: 14, anim: 'flyUp' }),
-              makeEl({ type: 'text', x: 526, y: 162, w: 348, h: 42, text: '✓ Giải pháp Office PC', fontSize: 22, bold: true, color: '#047857' }),
+              makeEl({ type: 'text', x: 526, y: 162, w: 348, h: 42, text: '✓ Giải pháp Gehihi Office PC', fontSize: 22, bold: true, color: '#047857' }),
               makeEl({ type: 'text', x: 526, y: 218, w: 348, h: 210, text: '• Thanh Ribbon đầy đủ như trên máy tính.\n• Chạy offline 100%, lưu trữ an toàn trên máy.\n• Xuất PDF và tệp Word (.doc) chuyên nghiệp.', fontSize: 18, color: '#374151' })
             ]
           }),
@@ -365,7 +367,7 @@
                   rows: [
                     ['Giai đoạn', 'Mục tiêu chính', 'Thời gian', 'Trạng thái'],
                     ['Giai đoạn 1', 'Ra mắt Word & PowerPoint PC', 'Tháng 1', 'Hoàn thành'],
-                    ['Giai đoạn 2', 'SmartArt, Hoạt ảnh & S-Pen', 'Tháng 3', 'Hoàn thành'],
+                    ['Giai đoạn 2', 'SmartArt, Hoạt ảnh & Bút Lenovo', 'Tháng 3', 'Hoàn thành'],
                     ['Giai đoạn 3', 'Mở rộng hệ sinh thái Tablet', 'Tháng 6', 'Kế hoạch']
                   ],
                   headerBg: '#185ABD', headerColor: '#FFFFFF'
@@ -705,7 +707,7 @@ ${wd.footer ? `<div style="font-size:10pt;color:#666;border-top:1px solid #ddd;m
 
   function pickImage(callback) {
     if (hasNative()) { const cbId = uid('imgcb'); imageCallbacks[cbId] = callback; window.NativeOffice.pickImageFromDevice(cbId); return; }
-    const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*';
+    const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/svg+xml,image/png,image/jpeg,image/webp,image/*';
     input.onchange = () => { const f = input.files && input.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => callback(String(r.result || '')); r.readAsDataURL(f); };
     input.click();
   }

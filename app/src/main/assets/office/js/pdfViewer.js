@@ -1,5 +1,5 @@
 /* ============================================================================
-   Office PC Suite v4.1 — Dedicated Offline PDF Viewer (pdfViewer.js)
+   Gehihi Office PC v5.0 — Dedicated Offline PDF Viewer (pdfViewer.js)
    - Powered by bundled offline PDF.js (vendor/pdf.min.js + pdf.worker.min.js)
    - Smooth continuous scrolling, left page thumbnails, Zoom 50%–200% & Fit Width
    - Selectable text layer (.pdf-text-layer) + Floating AI / Copy / Docs toolbar
@@ -198,7 +198,7 @@
           <button class="rbtn-lg" data-pdf-act="fitWidth">${window.icon('focus', 19)}<span>Vừa khung<br>ngang</span></button>
         </div><div class="ribbon-group-label">Thu phóng</div></div>
         <div class="ribbon-group"><div class="ribbon-group-content">
-          <button class="rbtn-lg ${inkCfg.enabled ? 'active' : ''}" data-pdf-act="toggleInk" style="${inkCfg.enabled ? 'color:#B91C1C;' : ''}">${window.icon('stylus', 20)}<span>Bút S-Pen<br>(Alt+I)</span></button>
+          <button class="rbtn-lg ${inkCfg.enabled ? 'active' : ''}" data-pdf-act="toggleInk" style="${inkCfg.enabled ? 'color:#B91C1C;' : ''}">${window.icon('stylus', 20)}<span>Bút Lenovo<br>(Alt+I)</span></button>
           <button class="rbtn-lg" data-pdf-act="exportAnnotated">${window.icon('pdf', 20)}<span>Xuất PDF<br>kèm nét bút</span></button>
         </div><div class="ribbon-group-label">Chú thích &amp; In</div></div>`;
     } else if (st.activeTab === 'ink') {
@@ -863,7 +863,7 @@
     return [
       { label: 'PDF: Vừa chiều ngang màn hình (Fit Width)', group: 'PDF Viewer', icon: 'focus', act: go('fitWidth') },
       { label: 'PDF: Bật/tắt thanh trang thu nhỏ', group: 'PDF Viewer', icon: 'panelRight', act: go('toggleThumbs') },
-      { label: 'PDF: Bật/tắt Lớp chú thích bút S-Pen', group: 'PDF Viewer', icon: 'stylus', shortcut: 'Alt+I', act: go('toggleInk') },
+      { label: 'PDF: Bật/tắt Lớp chú thích Bút Lenovo', group: 'PDF Viewer', icon: 'stylus', shortcut: 'Alt+I', act: go('toggleInk') },
       { label: 'PDF: ✨ AI Tóm tắt trang hiện tại', group: 'PDF AI', icon: 'ai', act: go('aiSummarizePage') },
       { label: 'PDF: ✨ AI Dịch Anh ↔ Việt trang hiện tại', group: 'PDF AI', icon: 'ai', act: go('aiTranslatePage') },
       { label: 'PDF: Chuyển nội dung trang sang tài liệu Docs', group: 'PDF Viewer', icon: 'wordBadge', act: go('pageToDocs') },

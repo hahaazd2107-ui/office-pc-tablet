@@ -1,5 +1,5 @@
 /* ============================================================================
-   Office PC v3.0 Shared Offline Utilities:
+   Gehihi Office PC v5.0 Shared Offline Utilities:
    1. Pure-JS Offline QR Code Generator (Reed-Solomon Version 1-6 Byte Mode)
    2. Touch & Stylus Drawing / Handwritten Signature Pad -> Transparent PNG
    3. Shared SVG Chart Renderer (used by both Word & PowerPoint)
@@ -74,7 +74,7 @@
     }
 
     function makeMatrix(text) {
-      const bytes = utf8Bytes(String(text || 'Office PC').slice(0, 128));
+      const bytes = utf8Bytes(String(text || 'Gehihi Office PC').slice(0, 128));
       let v = 1;
       while (v < 6 && bytes.length + 2 > VER[v].dc) v++;
       const spec = VER[v];
@@ -214,8 +214,8 @@
     return { toDataUri };
   })();
 
-  /* ==================== 2. STYLUS / TOUCH DRAWING & SIGNATURE PAD ==================== */
-  function openDrawingPad(onInsert, title = 'Vẽ tay / Chữ ký viết tay (S-Pen & Cảm ứng)') {
+  /* ==================== 2. LENOVO PENCIL DRAWING & SIGNATURE PAD ==================== */
+  function openDrawingPad(onInsert, title = 'Vẽ tay / Chữ ký viết tay (Bút Lenovo)') {
     const A = window.OfficeApp;
     A.showModal({
       title,
@@ -237,9 +237,9 @@
           <button type="button" class="btn btn-sm btn-danger" id="dp-clear">Xóa bảng</button>
         </div>
         <div class="draw-canvas-wrap">
-          <canvas id="dp-canvas" width="640" height="240"></canvas>
+          <canvas id="dp-canvas" width="640" height="240" style="touch-action:none;user-select:none;-webkit-user-select:none;"></canvas>
         </div>
-        <div style="font-size:11.5px;color:var(--text-muted);">Mẹo: Dùng ngón tay hoặc bút cảm ứng (S-Pen) ký tên hoặc phác thảo sơ đồ rồi bấm <b>Chèn vào tài liệu</b>.</div>
+        <div style="font-size:11.5px;color:var(--text-muted);">Mẹo: Dùng <b>Bút Lenovo</b> hoặc chuột để ký tên / phác thảo sơ đồ (hỗ trợ lực nhấn nét mượt) rồi bấm <b>Chèn vào tài liệu</b>.</div>
       `,
       confirmText: 'Chèn vào tài liệu',
       onOpen: (box) => {
@@ -247,46 +247,84 @@
         const ctx = cv.getContext('2d');
         let color = '#0F172A';
         let size = 4;
-        let drawing = false;
+        let activeId = null;
         const strokes = [];
         let curStroke = null;
 
         const redraw = () => {
           ctx.clearRect(0, 0, cv.width, cv.height);
           strokes.forEach((st) => {
-            if (!st.pts.length) return;
+            const pts = st.pts;
+            if (!pts.length) return;
+            ctx.save();
             ctx.strokeStyle = st.color;
-            ctx.lineWidth = st.size;
+            ctx.fillStyle = st.color;
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
-            ctx.beginPath();
-            ctx.moveTo(st.pts[0].x, st.pts[0].y);
-            for (let i = 1; i < st.pts.length; i++) ctx.lineTo(st.pts[i].x, st.pts[i].y);
-            ctx.stroke();
+            if (pts.length === 1) {
+              ctx.beginPath();
+              ctx.arc(pts[0].x, pts[0].y, Math.max(1, st.size * 0.5), 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+              return;
+            }
+            let px = pts[0].x, py = pts[0].y;
+            let sp = pts[0].p || 0.5;
+            for (let i = 1; i < pts.length; i++) {
+              const cur = pts[i];
+              const nxt = i < pts.length - 1 ? pts[i + 1] : null;
+              const ex = nxt ? (cur.x + nxt.x) / 2 : cur.x;
+              const ey = nxt ? (cur.y + nxt.y) / 2 : cur.y;
+              sp = sp * 0.55 + (cur.p || 0.5) * 0.45;
+              ctx.lineWidth = Math.max(0.8, st.size * (0.6 + sp * 0.8));
+              ctx.beginPath();
+              ctx.moveTo(px, py);
+              ctx.quadraticCurveTo(cur.x, cur.y, ex, ey);
+              ctx.stroke();
+              px = ex; py = ey;
+            }
+            ctx.restore();
           });
         };
 
         const getPt = (e) => {
           const r = cv.getBoundingClientRect();
-          return { x: (e.clientX - r.left) * (cv.width / r.width), y: (e.clientY - r.top) * (cv.height / r.height) };
+          const p = (e.pressure && e.pressure > 0) ? e.pressure : 0.5;
+          return { x: (e.clientX - r.left) * (cv.width / r.width), y: (e.clientY - r.top) * (cv.height / r.height), p };
         };
 
-        cv.onpointerdown = (e) => {
+        cv.addEventListener('pointerdown', (e) => {
+          if (e.pointerType === 'touch') {
+            // Do not draw accidental palm/finger strokes inside Bút Lenovo pad
+            return;
+          }
           e.preventDefault();
-          cv.setPointerCapture(e.pointerId);
-          drawing = true;
+          try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+          activeId = e.pointerId;
           const p = getPt(e);
-          curStroke = { color, size, pts: [p, { x: p.x + 0.1, y: p.y + 0.1 }] };
+          curStroke = { color, size, pts: [p] };
           strokes.push(curStroke);
           redraw();
-        };
-        cv.onpointermove = (e) => {
-          if (!drawing || !curStroke) return;
-          curStroke.pts.push(getPt(e));
+        }, { passive: false });
+        cv.addEventListener('pointermove', (e) => {
+          if (activeId === null || e.pointerId !== activeId || !curStroke) return;
+          e.preventDefault();
+          const evs = (typeof e.getCoalescedEvents === 'function' && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];
+          evs.forEach((ev) => {
+            const pt = getPt(ev);
+            const prev = curStroke.pts[curStroke.pts.length - 1];
+            if (!prev || Math.hypot(pt.x - prev.x, pt.y - prev.y) >= 0.4) curStroke.pts.push(pt);
+          });
           redraw();
+        }, { passive: false });
+        const end = (e) => {
+          if (activeId !== null && (!e || e.pointerId === activeId)) {
+            activeId = null; curStroke = null;
+          }
         };
-        cv.onpointerup = () => { drawing = false; curStroke = null; };
-        cv.onpointercancel = () => { drawing = false; curStroke = null; };
+        cv.addEventListener('pointerup', end);
+        cv.addEventListener('pointercancel', end);
+        cv.addEventListener('lostpointercapture', end);
 
         box.querySelectorAll('[data-pen-col]').forEach((b) => {
           b.onclick = () => {
@@ -327,7 +365,7 @@
         const col = box.querySelector('#qr-fg');
         const prev = box.querySelector('#qr-preview');
         const refresh = () => {
-          const uri = QR.toDataUri(inp.value || 'Office PC', col.value || '#0F172A', '#FFFFFF', 260);
+          const uri = QR.toDataUri(inp.value || 'Gehihi Office PC', col.value || '#0F172A', '#FFFFFF', 260);
           prev.innerHTML = `<img src="${uri}" style="width:112px;height:112px;">`;
           box._qrUri = uri;
         };

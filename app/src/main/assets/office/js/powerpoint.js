@@ -1,7 +1,7 @@
 /* ============================================================================
    PC-Grade Microsoft PowerPoint Engine v3.0 (100% Offline)
    SmartArt Builder, Object Entrance Animations, Layer Selection Pane, Gridlines,
-   Lock & Flip, Background Image, S-Pen Drawing, Offline QR, Presenter View,
+   Lock & Flip, Background Image, Bút Lenovo Drawing, Offline QR, Presenter View,
    Laser + Pen + Highlighter + Black/White Curtain + Auto-Play Slide Show
    ============================================================================ */
 (function () {
@@ -452,7 +452,7 @@
           <button class="rbtn-lg" data-p-act="addChart">${window.icon('chart', 20)}<span>Biểu đồ<br>SVG</span></button>
         </div><div class="ribbon-group-label">Dữ liệu &amp; Sơ đồ</div></div>
         <div class="ribbon-group"><div class="ribbon-group-content">
-          <button class="rbtn-lg" data-p-act="drawPad">${window.icon('pen', 20)}<span>Vẽ tay<br>S-Pen</span></button>
+          <button class="rbtn-lg" data-p-act="drawPad">${window.icon('pen', 20)}<span>Vẽ tay<br>Bút Lenovo</span></button>
           <button class="rbtn-lg" data-p-act="addQr">${window.icon('qr', 20)}<span>Mã QR<br>Offline</span></button>
           <button class="rbtn-lg" data-p-act="addSlideNum">${window.icon('header', 20)}<span>Số trang</span></button>
           <button class="rbtn-lg" data-p-act="aiOutline" style="color:#7C3AED;">${window.icon('ai', 20)}<span>AI Dàn ý<br>Slide</span></button>
@@ -1028,26 +1028,89 @@
     };
     ov.querySelector('#ss-btn-exit').onclick = (e) => { e.stopPropagation(); exitOverlays(); };
 
-    let drawing = false, swipeX = null;
+    let activeInkId = null, ssStroke = null, swipeX = null;
+    ink.style.touchAction = 'none';
+    ink.style.userSelect = 'none';
+    ink.style.webkitUserSelect = 'none';
+    const ssCtx = ink.getContext('2d');
+    const drawSsSeg = (prev, cur, isHi, pressure) => {
+      ssCtx.save();
+      ssCtx.lineCap = 'round';
+      ssCtx.lineJoin = 'round';
+      ssCtx.strokeStyle = isHi ? 'rgba(250, 204, 21, 0.45)' : '#EF4444';
+      const base = isHi ? 18 : 4;
+      ssCtx.lineWidth = isHi ? base : Math.max(1.2, base * (0.62 + pressure * 0.78));
+      const mx = (prev.x + cur.x) / 2;
+      const my = (prev.y + cur.y) / 2;
+      ssCtx.beginPath();
+      ssCtx.moveTo(prev.x, prev.y);
+      ssCtx.quadraticCurveTo(prev.x, prev.y, mx, my);
+      ssCtx.lineTo(cur.x, cur.y);
+      ssCtx.stroke();
+      ssCtx.restore();
+    };
+    const isInkDrawAllowed = (e) => (inkTool === 'pen' || inkTool === 'hilite') && (e.pointerType === 'pen' || e.pointerType === 'mouse');
+
+    ink.addEventListener('pointerdown', (e) => {
+      if (!isInkDrawAllowed(e)) {
+        // Touch on active ink canvas should swipe slides, not draw ink
+        if (e.pointerType === 'touch') swipeX = e.clientX;
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+      activeInkId = e.pointerId;
+      const p = (e.pressure && e.pressure > 0) ? e.pressure : 0.5;
+      ssStroke = { x: e.clientX, y: e.clientY, p };
+      drawSsSeg(ssStroke, { x: e.clientX + 0.1, y: e.clientY + 0.1 }, inkTool === 'hilite', p);
+    }, { passive: false });
+    ink.addEventListener('pointermove', (e) => {
+      if (activeInkId === null || e.pointerId !== activeInkId || !ssStroke) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const evs = (typeof e.getCoalescedEvents === 'function' && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];
+      const isHi = inkTool === 'hilite';
+      evs.forEach((ev) => {
+        const p = (ev.pressure && ev.pressure > 0) ? ev.pressure : ssStroke.p;
+        const cur = { x: ev.clientX, y: ev.clientY, p: ssStroke.p * 0.5 + p * 0.5 };
+        if (Math.hypot(cur.x - ssStroke.x, cur.y - ssStroke.y) >= 0.35) {
+          drawSsSeg(ssStroke, cur, isHi, cur.p);
+          ssStroke = cur;
+        }
+      });
+    }, { passive: false });
+    const endSsInk = (e) => {
+      if (activeInkId !== null && (!e || e.pointerId === activeInkId)) {
+        try { if (e && e.currentTarget && e.currentTarget.releasePointerCapture) e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) {}
+        activeInkId = null; ssStroke = null;
+        return;
+      }
+      if (e && e.pointerType === 'touch' && swipeX != null) {
+        const diff = e.clientX - swipeX; swipeX = null;
+        if (Math.abs(diff) > 55) go(diff < 0 ? 1 : -1);
+      }
+    };
+    ink.addEventListener('pointerup', endSsInk);
+    ink.addEventListener('pointercancel', endSsInk);
+    ink.addEventListener('lostpointercapture', endSsInk);
+
     ov.onpointerdown = (e) => {
       if (e.target.closest('.slideshow-controls')) return;
-      if (inkTool === 'pen' || inkTool === 'hilite') {
-        drawing = true;
-        const ctx = ink.getContext('2d');
-        ctx.strokeStyle = inkTool === 'hilite' ? 'rgba(250, 204, 21, 0.45)' : '#EF4444';
-        ctx.lineWidth = inkTool === 'hilite' ? 18 : 4;
-        ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(e.clientX, e.clientY);
-      } else if (inkTool === 'laser') {
+      if (e.target === ink) return;
+      if (inkTool === 'laser') {
         laser.style.display = 'block'; laser.style.left = e.clientX + 'px'; laser.style.top = e.clientY + 'px';
-      } else { swipeX = e.clientX; }
+      } else if (!isInkDrawAllowed(e)) {
+        swipeX = e.clientX;
+      }
     };
     ov.onpointermove = (e) => {
-      if ((inkTool === 'pen' || inkTool === 'hilite') && drawing) { const ctx = ink.getContext('2d'); ctx.lineTo(e.clientX, e.clientY); ctx.stroke(); }
-      else if (inkTool === 'laser') { laser.style.display = 'block'; laser.style.left = e.clientX + 'px'; laser.style.top = e.clientY + 'px'; }
+      if (inkTool === 'laser') {
+        laser.style.display = 'block'; laser.style.left = e.clientX + 'px'; laser.style.top = e.clientY + 'px';
+      }
     };
     ov.onpointerup = (e) => {
-      if (inkTool === 'pen' || inkTool === 'hilite') { drawing = false; return; }
+      if (e.target === ink) return;
       if (inkTool === 'laser') { laser.style.display = 'none'; return; }
       if (e.target.closest('.slideshow-controls')) return;
       if (swipeX != null) {
@@ -1055,6 +1118,7 @@
         if (Math.abs(diff) > 55) go(diff < 0 ? 1 : -1); else go(1);
       }
     };
+    ov.onpointercancel = () => { activeInkId = null; ssStroke = null; swipeX = null; };
     ov._keyHandler = (e) => {
       if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') go(1);
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') go(-1);
@@ -1460,7 +1524,7 @@
       { label: 'Chèn Hình khối Vector', group: 'Slides', icon: 'shape', act: go('addShape') },
       { label: 'Chèn Bảng biểu', group: 'Slides', icon: 'table', act: go('addTable') },
       { label: 'Chèn Mã QR', group: 'Slides', icon: 'qr', act: go('addQr') },
-      { label: 'Vẽ tay S-Pen chèn lên Slide', group: 'Slides', icon: 'pen', act: go('drawPad') },
+      { label: 'Vẽ tay Bút Lenovo chèn lên Slide', group: 'Slides', icon: 'pen', act: go('drawPad') },
       { label: 'Bật/tắt Lớp chú thích bút cảm ứng', group: 'Slides', icon: 'stylus', keywords: 'ink pen but', act: go('inkToggle') },
       { label: 'Bật/tắt Lưới căn chỉnh', group: 'Slides', icon: 'gridLines', act: go('toggleGrid') },
       { label: 'Trình chiếu từ đầu', group: 'Trình chiếu', icon: 'play', shortcut: 'F5', act: go('playAll') },

@@ -346,6 +346,18 @@ class MainActivity : Activity() {
     }
 
     private fun decodeAndDownscaleImage(uri: Uri, maxDim: Int): String? {
+        val mimeHint = contentResolver.getType(uri)?.lowercase() ?: ""
+        val nameHint = getDisplayName(uri)?.lowercase() ?: ""
+        if (mimeHint.contains("svg") || nameHint.endsWith(".svg")) {
+            val rawBytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+            if (rawBytes.size > 5 * 1024 * 1024) return null
+            val safeSvg = String(rawBytes, Charsets.UTF_8)
+                .replace(Regex("<script[\\s\\S]*?</script>", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("\\bon[a-z]+\\s*=\\s*\"[^\"]*\"", RegexOption.IGNORE_CASE), "")
+            val encoded = Base64.encodeToString(safeSvg.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+            return "data:image/svg+xml;base64,$encoded"
+        }
+
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null

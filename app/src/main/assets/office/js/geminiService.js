@@ -1,5 +1,5 @@
 /* ============================================================================
-   Office PC v4.0 — Dedicated Google Gemini API Service (Google AI Studio Free Tier)
+   Gehihi Office PC v5.0 — Dedicated Google Gemini API Service (Google AI Studio Free Tier)
    - Zero hardcoded API Key (Stored locally in isolated private storage)
    - Native Android HttpURLConnection transport (0 CORS issues) + fetch fallback
    - /models discovery prioritizing fast Free-Tier models (Flash / Helium / Hydrogen)
@@ -491,6 +491,33 @@ Quy tắc:
     };
   }
 
+  async function runInlineCursorPrompt({ instruction, precedingText = '', selectedText = '', docTitle = '', onCancelReady }) {
+    const cleanCmd = String(instruction || '').trim();
+    if (!cleanCmd) throw makeAiError('BAD_REQUEST', 'Hãy nhập yêu cầu cho Gehihi AI Prompt.');
+
+    const sys = `Bạn là Gehihi AI Assistant tích hợp trực tiếp trong trình soạn thảo văn bản Gehihi Office PC.
+Quy tắc trả lời:
+- Chỉ trả về nội dung để chèn trực tiếp vào tài liệu (không thêm lời chào như "Chào bạn, dưới đây là...").
+- Viết bằng tiếng Việt tự nhiên, mạch lạc (trừ khi người dùng yêu cầu ngôn ngữ khác).
+- Nếu có công thức Toán/Lý/Hóa, bọc công thức khối bằng $$...$$ hoặc công thức trong dòng bằng $...$ để bộ KaTeX tự động hiển thị đẹp mắt.
+- Có thể dùng tiêu đề ngắn ##, gạch đầu dòng "- ", hoặc **in đậm** cho cấu trúc rõ ràng.`;
+
+    const ctxParts = [];
+    if (docTitle) ctxParts.push(`Tên tài liệu: "${docTitle}"`);
+    if (selectedText && selectedText.trim()) ctxParts.push(`Đoạn văn bản đang bôi đen:\n${selectedText.trim().slice(0, 2000)}`);
+    if (precedingText && precedingText.trim()) ctxParts.push(`Ngữ cảnh văn bản ngay phía trước con trỏ:\n${precedingText.trim().slice(-4000)}`);
+    ctxParts.push(`Yêu cầu của người dùng: ${cleanCmd}`);
+
+    const res = await generateContent({
+      systemInstruction: sys,
+      prompt: ctxParts.join('\n\n'),
+      temperature: 0.45,
+      maxOutputTokens: 2048,
+      onCancelReady
+    });
+    return { text: res.text, latencyMs: res.latencyMs, model: res.model };
+  }
+
   window.GeminiService = {
     DEFAULT_BASE_URL,
     DEFAULT_MODEL,
@@ -501,6 +528,7 @@ Quy tắc:
     testConnection,
     generateContent,
     runDocAiTask,
+    runInlineCursorPrompt,
     generateSlidesOutline,
     cancelRequest
   };

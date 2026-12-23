@@ -1,7 +1,7 @@
 /* ============================================================================
-   Office PC Suite v4.0 — 13-Inch Tablet Workstation Shell
+   Gehihi Office PC v5.0 — 13-Inch Tablet Workstation Shell
    Multi-Tab, Dual-Pane Resizable Split View, Ctrl+K Command Palette,
-   Gemini API Settings (Google AI Studio Free Tier), Intraday Version History
+   Bottom Sheet + Tạo mới, Quick Sync, Gemini API (Free Tier), Version History
    ============================================================================ */
 (function () {
   const S = () => window.OfficeStorage;
@@ -158,7 +158,7 @@
 
   function promptThemePicker() {
     showModal({
-      title: 'Chọn chủ đề giao diện Office PC',
+      title: 'Chọn chủ đề giao diện Gehihi Office PC',
       hideConfirm: true,
       body: `<div style="display:flex;flex-direction:column;gap:8px;">
         ${S().UI_THEMES.map((t) => `
@@ -448,10 +448,12 @@
       { label: 'Bật / Tắt chế độ Chia đôi màn hình (Split View)', group: 'Workspace', icon: 'split', shortcut: 'Ctrl+\\', keywords: 'chia doi split song song', act: () => toggleSplitView() },
       { label: 'Đổi vị trí 2 khung Trái ⇄ Phải trong Split View', group: 'Workspace', icon: 'swap', keywords: 'swap doi ben', act: () => swapSplitPanes() },
       { label: 'Cài đặt Gemini API (API Key, Model, Test Connection)', group: 'Gemini AI', icon: 'ai', shortcut: 'Ctrl+,', keywords: 'gemini api key settings cau hinh model', act: () => openAiSettingsModal() },
-      { label: 'Bật / Tắt Lớp bút cảm ứng (Stylus Ink Annotation)', group: 'Stylus', icon: 'stylus', shortcut: 'Alt+I', keywords: 'pen stylus ink but ve chu thich', act: () => toggleInkLayer() },
-      { label: 'Tạo tài liệu Docs (Soạn thảo) mới', group: 'Tệp', icon: 'wordBadge', shortcut: 'Ctrl+N', keywords: 'new word docs tao moi', act: () => createFromTemplate('w-blank', null) },
-      { label: 'Tạo bản trình chiếu Slides mới', group: 'Tệp', icon: 'pptBadge', keywords: 'new slide ppt tao moi', act: () => createFromTemplate('p-blank', null) },
-      { label: 'Về trang Quản lý tệp (Office Hub)', group: 'Tệp', icon: 'folderLine', shortcut: 'Ctrl+O', keywords: 'hub explorer tep', act: () => { ws.activeTab = 'hub'; render(); } },
+      { label: 'Bật / Tắt Lớp chú thích Bút Lenovo (Stylus Ink)', group: 'Bút Lenovo', icon: 'stylus', shortcut: 'Alt+I', keywords: 'pen stylus ink but lenovo ve chu thich', act: () => toggleInkLayer() },
+      { label: 'Mở liên kết (Google Docs / Slides / Drive / PDF)', group: 'Tệp', icon: 'cloudLink', keywords: 'url link google docs drive mo lien ket', act: () => window.OfficeFileDispatcher.openUrlModal() },
+      { label: 'Đồng bộ nhanh danh sách tệp trong thư mục', group: 'Tệp', icon: 'sync', keywords: 'sync dong bo refresh', act: () => quickSyncWorkspace() },
+      { label: 'Tạo Gehihi Docs mới (khổ A4 chuẩn PC)', group: 'Tệp', icon: 'wordBadge', shortcut: 'Ctrl+N', keywords: 'new word docs tao moi', act: () => createFromTemplate('w-blank', null) },
+      { label: 'Tạo Gehihi Slides mới (tỉ lệ 16:9)', group: 'Tệp', icon: 'pptBadge', keywords: 'new slide ppt tao moi', act: () => createFromTemplate('p-blank', null) },
+      { label: 'Về trang Quản lý tệp (Gehihi Hub)', group: 'Tệp', icon: 'folderLine', shortcut: 'Ctrl+O', keywords: 'hub explorer tep', act: () => { ws.activeTab = 'hub'; render(); } },
       { label: 'Đổi chủ đề giao diện (Dark Mode / Sáng Mica / Sepia)', group: 'Giao diện', icon: 'moon', keywords: 'dark mode theme sang toi', act: () => promptThemePicker() },
       { label: 'Bật / Tắt Chế độ Toàn màn hình (Focus UI)', group: 'Giao diện', icon: 'focus', keywords: 'focus fullscreen tap trung', act: () => toggleFocusMode() },
       { label: 'Sao lưu toàn bộ dữ liệu (.pcoffice)', group: 'An toàn', icon: 'export', keywords: 'backup sao luu', act: () => exportWorkspaceBackup() }
@@ -473,12 +475,13 @@
 
   function toggleInkLayer() {
     const f = activeFile();
-    if (!f) { toast('Hãy mở một tài liệu Docs hoặc Slides để dùng bút cảm ứng.'); return; }
+    if (!f) { toast('Hãy mở một tài liệu Docs, Slides hoặc PDF để dùng Bút Lenovo.'); return; }
     Ink().toolConfig.enabled = !Ink().toolConfig.enabled;
+    if (Ink().refreshAllInteractivity) Ink().refreshAllInteractivity();
     render();
     toast(Ink().toolConfig.enabled
-      ? 'Đã bật Lớp chú thích Bút cảm ứng (Bút viết mực, ngón tay cuộn/zoom).'
-      : 'Đã đóng thanh công cụ Bút cảm ứng.');
+      ? 'Đã bật Lớp chú thích Bút Lenovo (Bút vẽ nét mượt, ngón tay cuộn/zoom).'
+      : 'Đã đóng thanh công cụ Bút Lenovo.');
   }
 
   /* ==================== TITLEBAR & STATUSBAR ==================== */
@@ -489,8 +492,8 @@
     const isSplit = !!(ws.splitView && ws.splitView.enabled && leftFile());
 
     bar.innerHTML = `
-      <div class="app-brand" id="tb-brand" title="Office PC v4.0 — 13-inch Tablet Workstation">
-        ${window.icon('hub', 20)}<span>Office PC</span>
+      <div class="app-brand" id="tb-brand" title="Gehihi Office PC v5.0 — 13-inch Tablet Workstation">
+        ${window.icon('hub', 22)}<span>Gehihi Office PC</span>
       </div>
       <div class="qat">
         <button class="qat-btn" id="qat-save" title="Lưu ngay (Ctrl+S)">${window.icon('save', 16)}</button>
@@ -511,11 +514,12 @@
         }).join('')}
       </div>
       <div class="titlebar-right">
+        ${!file ? `<button class="qat-btn" id="tb-sync-btn" title="Đồng bộ nhanh danh sách tệp" style="width:auto;padding:0 9px;gap:5px;background:rgba(128,128,128,0.16);border-radius:99px;font-size:11.5px;">${window.icon('sync', 13)}<span>Đồng bộ</span></button>` : ''}
         <button class="qat-btn" id="tb-cmd-btn" title="Command Palette (Ctrl+K)" style="width:auto;padding:0 10px;gap:6px;background:rgba(128,128,128,0.16);border-radius:99px;font-size:11.5px;">
           ${window.icon('search', 13)}<span>Lệnh nhanh</span><kbd style="font-size:10px;opacity:.8;">Ctrl+K</kbd>
         </button>
         <button class="qat-btn" id="tb-split-btn" title="Chia đôi màn hình Split View (Ctrl+\\)" style="${isSplit ? 'background:rgba(255,255,255,0.26);' : ''}">${window.icon('split', 17)}</button>
-        ${file ? `<button class="qat-btn" id="tb-ink-btn" title="Lớp chú thích Bút cảm ứng (Alt+I)" style="${Ink().toolConfig.enabled ? 'background:rgba(255,255,255,0.26);' : ''}">${window.icon('stylus', 16)}</button>` : ''}
+        ${file ? `<button class="qat-btn" id="tb-ink-btn" title="Lớp chú thích Bút Lenovo (Alt+I)" style="${Ink().toolConfig.enabled ? 'background:rgba(255,255,255,0.26);' : ''}">${window.icon('stylus', 16)}</button>` : ''}
         <button class="qat-btn" id="tb-ai-btn" title="Cài đặt Gemini API (Ctrl+,)" style="width:auto;padding:0 9px;gap:4px;background:rgba(128,128,128,0.16);border-radius:99px;font-size:11.5px;">
           ${window.icon('ai', 14)}<span>AI</span><span style="width:6px;height:6px;border-radius:50%;background:${aiReady ? '#22C55E' : '#F59E0B'};"></span>
         </button>
@@ -524,6 +528,8 @@
       </div>`;
 
     bar.querySelector('#tb-brand').onclick = () => { ws.activeTab = 'hub'; scheduleSave(); render(); };
+    const tbSync = bar.querySelector('#tb-sync-btn');
+    if (tbSync) tbSync.onclick = quickSyncWorkspace;
     bar.querySelector('#qat-save').onclick = () => {
       const f = activeFile();
       if (f) S().recordAutoVersion(f, '', true);
@@ -591,7 +597,7 @@
       const cnt = ws.files.filter((f) => !f.isTrashed).length;
       const fld = ws.folders.filter((f) => !f.isTrashed).length;
       sb.innerHTML = `
-        <div class="status-left"><span>Office PC 4.1 Workstation</span><span>•</span><span>${fld} thư mục, ${cnt} tệp</span></div>
+        <div class="status-left"><span>Gehihi Office PC v5.0 Workstation</span><span>•</span><span>${fld} thư mục, ${cnt} tệp</span></div>
         <div class="status-right">
           <button class="status-btn" id="sb-ai-quick">${window.icon('ai', 12)} ${S().escHtml(aiLabel)}</button>
           <button class="status-btn" id="sb-theme-quick">${window.icon('theme', 12)} Giao diện</button>
@@ -606,13 +612,15 @@
 
     let modes = '';
     if (file.type === 'word') {
-      modes = `<button class="status-btn ${window.OfficeWord.isTypewriter(file) ? 'active' : ''}" id="sb-m-tw" title="Focus / Typewriter Mode (Ctrl+Shift+F)">${window.icon('typewriter', 13)} Typewriter</button>
+      modes = `<button class="status-btn ${Ink().toolConfig.enabled ? 'active' : ''}" id="sb-m-ink" title="Bút Lenovo (Alt+I)">${window.icon('stylus', 13)} Bút Lenovo</button>
+         <button class="status-btn ${window.OfficeWord.isTypewriter(file) ? 'active' : ''}" id="sb-m-tw" title="Focus / Typewriter Mode (Ctrl+Shift+F)">${window.icon('typewriter', 13)} Typewriter</button>
          <button class="status-btn" id="sb-m-split" title="Split View (Ctrl+\\)">${window.icon('split', 13)} Chia đôi</button>`;
     } else if (file.type === 'pdf') {
-      modes = `<button class="status-btn ${Ink().toolConfig.enabled ? 'active' : ''}" id="sb-m-ink" title="Bút cảm ứng S-Pen (Alt+I)">${window.icon('stylus', 13)} Bút S-Pen</button>
+      modes = `<button class="status-btn ${Ink().toolConfig.enabled ? 'active' : ''}" id="sb-m-ink" title="Bút Lenovo (Alt+I)">${window.icon('stylus', 13)} Bút Lenovo</button>
          <button class="status-btn" id="sb-m-split" title="Split View (Ctrl+\\)">${window.icon('split', 13)} Chia đôi</button>`;
     } else {
-      modes = `<button class="status-btn" id="sb-m-split" title="Split View (Ctrl+\\)">${window.icon('split', 13)} Chia đôi</button>
+      modes = `<button class="status-btn ${Ink().toolConfig.enabled ? 'active' : ''}" id="sb-m-ink" title="Bút Lenovo (Alt+I)">${window.icon('stylus', 13)} Bút Lenovo</button>
+         <button class="status-btn" id="sb-m-split" title="Split View (Ctrl+\\)">${window.icon('split', 13)} Chia đôi</button>
          <button class="status-btn" id="sb-m-play" title="Trình chiếu (Shift+F5)">${window.icon('play', 12)} Trình chiếu</button>`;
     }
 
@@ -648,11 +656,11 @@
 
     const spBtn = sb.querySelector('#sb-m-split');
     if (spBtn) spBtn.onclick = () => toggleSplitView();
+    const sbInk = sb.querySelector('#sb-m-ink');
+    if (sbInk) sbInk.onclick = toggleInkLayer;
     if (file.type === 'word') {
       sb.querySelector('#sb-m-tw').onclick = () => window.OfficeWord.runAction('toggleTypewriter', file, activeMountEl());
-    } else if (file.type === 'pdf') {
-      sb.querySelector('#sb-m-ink').onclick = toggleInkLayer;
-    } else {
+    } else if (file.type === 'ppt') {
       sb.querySelector('#sb-m-play').onclick = () => window.OfficePPT.runAction('playCur', file, activeMountEl());
     }
   }
@@ -899,7 +907,7 @@
         <div style="flex:1;line-height:1.6;">
           <div style="font-size:16px;font-weight:700;">${S().escHtml(f.title)}.pdf</div>
           <div style="font-size:12.5px;color:var(--text-secondary);"><b>${pd.pageCount || 1}</b> trang • <b>${S().formatBytes(pd.byteSize || 0)}</b> • <b>${inkCnt}</b> nét chú thích bút cảm ứng</div>
-          ${pd.textPreview ? `<div style="margin-top:8px;padding:10px;border-radius:7px;background:#FFFFFF;color:#1E293B;font-size:12.5px;border:1px solid var(--border-light);">${S().escHtml(pd.textPreview)}…</div>` : `<div style="margin-top:8px;font-size:12px;color:var(--text-muted);">Mở bằng PDF Viewer để xem sắc nét, phóng to và viết chú thích S-Pen.</div>`}
+          ${pd.textPreview ? `<div style="margin-top:8px;padding:10px;border-radius:7px;background:#FFFFFF;color:#1E293B;font-size:12.5px;border:1px solid var(--border-light);">${S().escHtml(pd.textPreview)}…</div>` : `<div style="margin-top:8px;font-size:12px;color:var(--text-muted);">Mở bằng PDF Viewer để xem sắc nét, phóng to và viết chú thích Bút Lenovo.</div>`}
         </div>
       </div>`;
     } else {
@@ -937,7 +945,7 @@
     let bodyHtml = '';
     if (backstageTab === 'info' && file) {
       const sz = S().formatBytes(S().estimateFileSize(file));
-      const kindLabel = file.type === 'word' ? 'Soạn thảo Docs (.doc)' : file.type === 'pdf' ? 'Tài liệu PDF (.pdf)' : 'Trình chiếu Slides';
+      const kindLabel = file.type === 'word' ? 'Gehihi Docs (.docx / .doc)' : file.type === 'pdf' ? 'Tài liệu PDF (.pdf)' : 'Gehihi Slides (.pptx)';
       bodyHtml = `
         <h2 class="bs-heading">Thông tin tài liệu</h2>
         <div class="bs-card">
@@ -957,12 +965,12 @@
         <div class="bs-card" style="font-size:13px;line-height:1.9;">
           <div><strong>Ngày tạo:</strong> ${S().formatDate(file.createdAt)}</div>
           <div><strong>Sửa gần nhất:</strong> ${S().formatDate(file.updatedAt)}</div>
-          <div><strong>Phiên bản:</strong> Office PC v4.1.0 — 13-inch Tablet Workstation (Docs, Slides, PDF Viewer &amp; Gemini AI)</div>
+          <div><strong>Phiên bản:</strong> Gehihi Office PC v5.0.0 — 13-inch Tablet &amp; Bút Lenovo (Docs, Slides, PDF Viewer, KaTeX &amp; Gemini AI)</div>
         </div>`;
     } else if (backstageTab === 'export' && file) {
       bodyHtml = `<h2 class="bs-heading">Xuất tệp &amp; Chia sẻ</h2>
         <div class="bs-export-grid">
-          <button class="quick-card" id="bs-exp-pdf">${window.icon('pdf', 32)}<div class="quick-card-text"><strong>Xuất PDF / In</strong><span>Hỗ trợ gộp cả chú thích bút S-Pen</span></div></button>
+          <button class="quick-card" id="bs-exp-pdf">${window.icon('pdf', 32)}<div class="quick-card-text"><strong>Xuất PDF / In</strong><span>Hỗ trợ gộp cả chú thích Bút Lenovo</span></div></button>
           ${file.type === 'word'
             ? `<button class="quick-card" id="bs-exp-doc">${window.icon('wordBadge', 32)}<div class="quick-card-text"><strong>Tệp Word (.doc)</strong><span>Mở được trên Microsoft Word PC</span></div></button>
                <button class="quick-card" id="bs-exp-html">${window.icon('webMode', 32)}<div class="quick-card-text"><strong>Trang web (.html)</strong><span>Giữ nguyên bảng, ảnh, LaTeX</span></div></button>
@@ -1075,6 +1083,8 @@
       });
       return;
     }
+    f.openCount = (f.openCount || 0) + 1;
+    f.lastOpenedAt = Date.now();
     if (!ws.openTabs.includes(id)) ws.openTabs.push(id);
     if (inRightSplit && leftFile()) {
       ws.splitView.enabled = true;
@@ -1084,6 +1094,44 @@
       ws.activeTab = id;
     }
     scheduleSave(); render();
+  }
+
+  function togglePinFile(id) {
+    const f = ws.files.find((x) => x.id === id);
+    if (!f) return;
+    f.pinned = !f.pinned;
+    scheduleSave();
+    render();
+    toast(f.pinned ? `Đã ghim "${f.title}" vào Ghim nhanh.` : `Đã bỏ ghim "${f.title}".`);
+  }
+
+  function quickSyncWorkspace() {
+    flushSave();
+    const fresh = S().loadWorkspace();
+    let added = 0;
+    if (fresh && Array.isArray(fresh.files)) {
+      fresh.files.forEach((nf) => {
+        const idx = ws.files.findIndex((x) => x.id === nf.id);
+        if (idx < 0) {
+          ws.files.push(nf);
+          added++;
+        } else if ((nf.updatedAt || 0) > (ws.files[idx].updatedAt || 0)) {
+          ws.files[idx] = nf;
+        }
+      });
+    }
+    if (fresh && Array.isArray(fresh.folders)) {
+      fresh.folders.forEach((nf) => {
+        if (!ws.folders.some((x) => x.id === nf.id)) ws.folders.push(nf);
+      });
+    }
+    if (window.OfficeExplorer && window.OfficeExplorer.state) {
+      window.OfficeExplorer.state.sortBy = 'updatedAt';
+      window.OfficeExplorer.state.sortDir = 'desc';
+    }
+    const activeCnt = ws.files.filter((f) => !f.isTrashed).length;
+    render();
+    toast(`✓ Đồng bộ nhanh hoàn tất — Đã quét ${activeCnt} tệp${added ? ` (+${added} tệp mới)` : ''}.`);
   }
 
   function closeTab(id) {
@@ -1104,22 +1152,75 @@
     const tpl = [...S().WORD_TEMPLATES, ...S().PPT_TEMPLATES].find((t) => t.id === tplId);
     if (!tpl) return;
     const now = Date.now();
-    const doc = { id: S().uid(tpl.type === 'word' ? 'doc' : 'ppt'), title: tpl.name, type: tpl.type, folderId: folderId || null, tag: '', starred: false, isTrashed: false, pin: '', versions: [], createdAt: now, updatedAt: now };
+    const doc = { id: S().uid(tpl.type === 'word' ? 'doc' : 'ppt'), title: tpl.name, type: tpl.type, folderId: folderId || null, tag: '', starred: false, pinned: false, openCount: 0, isTrashed: false, pin: '', versions: [], createdAt: now, updatedAt: now };
     if (tpl.type === 'word') doc.wordData = tpl.create(); else doc.pptData = tpl.create();
     ws.files.unshift(doc); openFile(doc.id); toast(`Đã tạo "${doc.title}"`);
   }
 
+  function showCreateBottomSheet(folderId) {
+    const old = document.getElementById('create-bottom-sheet');
+    if (old) old.remove();
+    const bd = document.createElement('div');
+    bd.className = 'bottom-sheet-backdrop';
+    bd.id = 'create-bottom-sheet';
+    bd.innerHTML = `
+      <div class="bottom-sheet-panel" role="dialog" aria-label="Tạo mới hoặc nhập tệp">
+        <div class="bottom-sheet-handle"></div>
+        <div class="bottom-sheet-head">
+          <div>
+            <h3>Tạo mới cùng Gehihi Office PC</h3>
+            <span>Chọn nhanh định dạng làm việc chuẩn PC cho máy tính bảng 13 inch</span>
+          </div>
+          <button type="button" class="icon-act" id="bs-sheet-close">${window.icon('close', 17)}</button>
+        </div>
+        <div class="bottom-sheet-grid">
+          <button type="button" class="bs-choice-card docs" id="bs-new-docs">
+            <div class="bs-choice-ico">${window.icon('wordBadge', 40)}</div>
+            <div class="bs-choice-text">
+              <strong>Tạo Gehihi Docs mới</strong>
+              <span>Khổ A4 chuẩn PC • 5 tab Ribbon, KaTeX &amp; AI tại con trỏ</span>
+            </div>
+          </button>
+          <button type="button" class="bs-choice-card slides" id="bs-new-slides">
+            <div class="bs-choice-ico">${window.icon('pptBadge', 40)}</div>
+            <div class="bs-choice-text">
+              <strong>Tạo Gehihi Slides mới</strong>
+              <span>Tỉ lệ 16:9 • Smart Alignment Guides &amp; chuyển cảnh mượt</span>
+            </div>
+          </button>
+          <button type="button" class="bs-choice-card import" id="bs-import-file">
+            <div class="bs-choice-ico">${window.icon('import', 34)}</div>
+            <div class="bs-choice-text">
+              <strong>Nhập tệp .docx, .pptx, .pdf từ thiết bị</strong>
+              <span>Mở sạch giữ nguyên định dạng &amp; viết chú thích Bút Lenovo</span>
+            </div>
+          </button>
+        </div>
+        <div class="bottom-sheet-foot">
+          <button type="button" class="btn btn-sm btn-ghost" id="bs-open-gallery">${window.icon('template', 14)} Hoặc chọn từ kho 14 mẫu báo cáo, công văn &amp; slide có sẵn →</button>
+        </div>
+      </div>`;
+    document.body.appendChild(bd);
+    const close = () => bd.remove();
+    bd.onclick = (e) => { if (e.target === bd) close(); };
+    bd.querySelector('#bs-sheet-close').onclick = close;
+    bd.querySelector('#bs-new-docs').onclick = () => { close(); createFromTemplate('w-blank', folderId); };
+    bd.querySelector('#bs-new-slides').onclick = () => { close(); createFromTemplate('p-blank', folderId); };
+    bd.querySelector('#bs-import-file').onclick = () => { close(); importFromDevice(); };
+    bd.querySelector('#bs-open-gallery').onclick = () => { close(); showCreateDialog(folderId); };
+  }
+
   function showCreateDialog(folderId) {
     showModal({
-      title: 'Tạo tài liệu Docs / Slides mới', wide: true,
+      title: 'Chọn mẫu Gehihi Docs / Slides (14 mẫu)', wide: true,
       body: `<div class="form-row"><label>Tên tài liệu</label><input id="new-doc-name" value="Tài liệu mới"></div>
-        <div class="form-row"><label>Chọn loại &amp; mẫu (Chỉ Docs &amp; Slides)</label>
+        <div class="form-row"><label>Chọn loại &amp; mẫu (Docs &amp; Slides)</label>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:270px;overflow-y:auto;">
             ${[...S().WORD_TEMPLATES, ...S().PPT_TEMPLATES].map((t, i) => `
               <label style="display:flex;align-items:center;gap:8px;border:1px solid var(--border-light);padding:8px 10px;border-radius:7px;cursor:pointer;">
                 <input type="radio" name="new-tpl" value="${t.id}" ${i === 0 ? 'checked' : ''}>
                 ${window.icon(t.type === 'word' ? 'wordBadge' : 'pptBadge', 20)}
-                <div><div style="font-weight:600;font-size:12.5px;">${S().escHtml(t.name)}</div><div style="font-size:10.5px;color:var(--text-muted);">${t.type === 'word' ? 'Docs' : 'Slides'}</div></div>
+                <div><div style="font-weight:600;font-size:12.5px;">${S().escHtml(t.name)}</div><div style="font-size:10.5px;color:var(--text-muted);">${t.type === 'word' ? 'Gehihi Docs' : 'Gehihi Slides'}</div></div>
               </label>`).join('')}
           </div>
         </div>`,
@@ -1246,7 +1347,7 @@
     } else S().shareFile(safeName(f.title) + '.html', 'text/html', S().buildPptHtmlFile(f, (sl) => window.OfficePPT.renderSlideInner(sl, false)));
   }
   function exportWorkspaceBackup() {
-    S().exportFile('OfficePC-Backup-' + new Date().toISOString().slice(0, 10) + '.pcoffice', 'application/json', JSON.stringify({ ...ws, exportedAt: Date.now() }, null, 2));
+    S().exportFile('GehihiOfficePC-Backup-' + new Date().toISOString().slice(0, 10) + '.pcoffice', 'application/json', JSON.stringify({ ...ws, exportedAt: Date.now() }, null, 2));
   }
   function registerImportedWordFile({ title, html }) {
     const folderId = (window.OfficeExplorer && window.OfficeExplorer.state.section === 'files')
@@ -1254,14 +1355,14 @@
     const now = Date.now();
     const doc = {
       id: S().uid('doc'), title: title || 'Tài liệu nhập', type: 'word',
-      folderId, tag: '', starred: false, isTrashed: false, pin: '',
+      folderId, tag: '', starred: false, pinned: false, openCount: 0, isTrashed: false, pin: '',
       versions: [], createdAt: now, updatedAt: now,
       wordData: S().defaultWordData(html || '<p><br></p>')
     };
     ws.files.unshift(doc);
     scheduleSave(doc);
     openFile(doc.id);
-    toast('Đã mở tài liệu "' + doc.title + '"');
+    toast('Đã mở Gehihi Docs "' + doc.title + '"');
     return doc;
   }
   function registerImportedPdfFile({ title, pdfData }) {
@@ -1270,7 +1371,7 @@
     const now = Date.now();
     const doc = {
       id: S().uid('pdf'), title: title || 'Tài liệu PDF', type: 'pdf',
-      folderId, tag: '', starred: false, isTrashed: false, pin: '',
+      folderId, tag: '', starred: false, pinned: false, openCount: 0, isTrashed: false, pin: '',
       versions: [], createdAt: now, updatedAt: now,
       pdfData: S().defaultPdfData(pdfData || {})
     };
@@ -1278,6 +1379,22 @@
     scheduleSave(doc);
     openFile(doc.id);
     toast('Đã mở PDF "' + doc.title + '" (' + (doc.pdfData.pageCount || 1) + ' trang)');
+    return doc;
+  }
+  function registerImportedPptFile({ title, pptData }) {
+    const folderId = (window.OfficeExplorer && window.OfficeExplorer.state.section === 'files')
+      ? (window.OfficeExplorer.state.currentFolderId || null) : null;
+    const now = Date.now();
+    const doc = {
+      id: S().uid('ppt'), title: title || 'Bản trình chiếu nhập', type: 'ppt',
+      folderId, tag: '', starred: false, pinned: false, openCount: 0, isTrashed: false, pin: '',
+      versions: [], createdAt: now, updatedAt: now,
+      pptData: pptData || { themeId: 'office-light', aspect: '16:9', slides: [S().makeSlide()] }
+    };
+    ws.files.unshift(doc);
+    scheduleSave(doc);
+    openFile(doc.id);
+    toast('Đã mở Gehihi Slides "' + doc.title + '" (' + doc.pptData.slides.length + ' slide)');
     return doc;
   }
   function restoreWorkspaceBackupObject(parsed, fileName) {
@@ -1417,12 +1534,19 @@
       }
     }
     if (e.key === 'Escape') {
+      const sheet = document.getElementById('create-bottom-sheet');
+      if (sheet) { sheet.remove(); return; }
+      const inlineAi = document.getElementById('gehihi-inline-ai-bar');
+      if (inlineAi) { inlineAi.remove(); return; }
       if (window.OfficeCommandPalette.isOpen()) { window.OfficeCommandPalette.close(); return; }
       if (focusMode) { toggleFocusMode(false); return; }
       if (activeCtxEl) { activeCtxEl.remove(); activeCtxEl = null; return; }
       if (activeModalEl) { activeModalEl.remove(); activeModalEl = null; return; }
       if (backstageOpen) { closeBackstage(); return; }
       if (window.OfficePPT.isOverlayOpen()) { window.OfficePPT.exitOverlays(); return; }
+      if (window.OfficeWord && window.OfficeWord.cancelFormatPainter) {
+        window.OfficeWord.cancelFormatPainter();
+      }
     }
 
     const f = activeFile();
@@ -1447,6 +1571,10 @@
   });
 
   window.__handleAndroidBack = function () {
+    const sheet = document.getElementById('create-bottom-sheet');
+    if (sheet) { sheet.remove(); return 'handled'; }
+    const inlineAi = document.getElementById('gehihi-inline-ai-bar');
+    if (inlineAi) { inlineAi.remove(); return 'handled'; }
     if (window.OfficeCommandPalette.isOpen()) { window.OfficeCommandPalette.close(); return 'handled'; }
     if (focusMode) { toggleFocusMode(false); return 'handled'; }
     if (activeCtxEl) { activeCtxEl.remove(); activeCtxEl = null; return 'handled'; }
@@ -1464,12 +1592,13 @@
     toggleSplitView, focusSplitPane, swapSplitPanes, toggleInkLayer,
     openAiSettingsModal, getAvailableDocsForAi,
     openBackstage, closeBackstage, openFile, closeTab, createFromTemplate,
-    showCreateDialog, promptNewFolder, promptRenameFolder, trashFolder, restoreFolder,
+    showCreateDialog, showCreateBottomSheet, togglePinFile, quickSyncWorkspace,
+    promptNewFolder, promptRenameFolder, trashFolder, restoreFolder,
     deleteFolderPermanently, promptRenameFile, duplicateFile, toggleStar, promptMoveFiles,
     trashFiles, restoreFile, deleteFilePermanently, emptyTrash, exportDocNative, shareDocById,
     exportWorkspaceBackup, importFromDevice, printDocById, openVersionHistory, promptSetTag,
     promptSetPin, quickPreviewFile, showModal, showContextMenu, renderStatusbar,
-    registerImportedWordFile, registerImportedPdfFile, restoreWorkspaceBackupObject
+    registerImportedWordFile, registerImportedPdfFile, registerImportedPptFile, restoreWorkspaceBackupObject
   };
 
   render();

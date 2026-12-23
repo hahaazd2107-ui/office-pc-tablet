@@ -4,35 +4,38 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Subtle shadow plate -->
+    <!-- Soft drop shadow inside adaptive safe zone -->
     <path
-        android:fillColor="#1A0F3B66"
-        android:pathData="M34,27h44a7,7 0,0 1,7 7v44a7,7 0,0 1,-7 7H34a7,7 0,0 1,-7 -7V34a7,7 0,0 1,7 -7z" />
-    <!-- Top-right PowerPoint vermilion ribbon -->
+        android:fillColor="#3304101F"
+        android:pathData="M32,29h44a10,10 0,0 1,10 10v38a10,10 0,0 1,-10 10H32a10,10 0,0 1,-10 -10V39a10,10 0,0 1,10 -10z" />
+    <!-- Slides warm orange accent card behind right side -->
     <path
-        android:fillColor="#C43E1C"
-        android:pathData="M56,24h20a6,6 0,0 1,6 6v30L56,48z" />
-    <!-- Bottom-right deep orange ribbon -->
+        android:fillColor="#EA580C"
+        android:pathData="M58,25h20a8,8 0,0 1,8 8v42a8,8 0,0 1,-8 8H58z" />
+    <!-- Slides subtle ribbon highlight -->
     <path
-        android:fillColor="#E05D38"
-        android:pathData="M56,48l26,12v18a6,6 0,0 1,-6 6H56z" />
-    <!-- Main Microsoft Word / Office Fluent blue block -->
+        android:fillColor="#F97316"
+        android:pathData="M58,25h20a8,8 0,0 1,8 8v18L58,38z" />
+    <!-- Rounded white Gehihi badge card -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M30,25h36a8,8 0,0 1,8 8v42a8,8 0,0 1,-8 8H30a8,8 0,0 1,-8 -8V33a8,8 0,0 1,8 -8z" />
+    <!-- Stylized playful Gehihi 'G' emblem -->
     <path
         android:fillColor="#0F6CBD"
-        android:pathData="M30,24h30v60H30a6,6 0,0 1,-6 -6V30a6,6 0,0 1,6 -6z" />
-    <!-- Highlight facet -->
+        android:pathData="M49,38c-8.28,0 -15,6.72 -15,15s6.72,15 15,15c7.32,0 13.42,-5.25 14.74,-12.2H49v-6.2h21.1v3.4c0,11.65 -9.45,21.1 -21.1,21.1S27.9,64.65 27.9,53S37.35,31.9 49,31.9c5.64,0 10.76,2.21 14.54,5.82l-4.55,4.55C56.34,39.62 52.86,38 49,38z" />
+    <!-- Mascot smile dot accent -->
     <path
-        android:fillColor="#1B82D8"
-        android:pathData="M30,24h30v24L24,62V30a6,6 0,0 1,6 -6z" />
-    <!-- Clean white document bars inside ribbon -->
+        android:fillColor="#38BDF8"
+        android:pathData="M43,49.5m-2.3,0a2.3,2.3 0,1 0,4.6 0a2.3,2.3 0,1 0,-4.6 0" />
+    <!-- Lenovo Pencil diagonal stylus with gold tip -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M34,40h18v4.5H34zM34,49.5h18v4.5H34zM34,59h12v4.5H34z" />
-    <!-- Small P badge accent circle -->
+        android:fillColor="#1E293B"
+        android:pathData="M78.5,31.5l5,5L61.5,58.5l-5,-5z" />
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M69,48m-7,0a7,7 0,1 0,14 0a7,7 0,1 0,-14 0" />
+        android:fillColor="#F59E0B"
+        android:pathData="M56.5,53.5l5,5l-7.2,2.2z" />
     <path
-        android:fillColor="#C43E1C"
-        android:pathData="M69,48m-3.2,0a3.2,3.2 0,1 0,6.4 0a3.2,3.2 0,1 0,-6.4 0" />
+        android:fillColor="#38BDF8"
+        android:pathData="M78.5,31.5l3,-3a2.5,2.5 0,0 1,3.5 0l1.5,1.5a2.5,2.5 0,0 1,0 3.5l-3,3z" />
 </vector>

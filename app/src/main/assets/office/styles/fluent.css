@@ -1648,7 +1648,15 @@ body.focus-mode .ppt-notes-bar {
   color: var(--accent);
 }
 
-/* ==================== INK ANNOTATION LAYER (PEN VS TOUCH) ==================== */
+/* ==================== INK ANNOTATION LAYER (LENOVO PENCIL VS TOUCH) ==================== */
+.ink-annotation-canvas,
+#dp-canvas,
+.slideshow-ink-canvas {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
 .ink-annotation-canvas {
   position: absolute;
   left: 0;
@@ -1657,6 +1665,10 @@ body.focus-mode .ppt-notes-bar {
   height: 100%;
   pointer-events: none;
   z-index: 15;
+}
+.ink-annotation-canvas.ink-active {
+  pointer-events: auto;
+  cursor: crosshair;
 }
 .ink-floating-bar {
   display: flex;
@@ -1964,4 +1976,465 @@ body.focus-mode .ppt-notes-bar {
 .pdf-error-state h3 { margin: 4px 0 0; font-size: 16px; color: var(--danger); }
 .pdf-error-state p { margin: 0; font-size: 13px; color: var(--text-secondary); line-height: 1.5; }
 .pdf-page-err { padding: 14px; font-size: 12.5px; color: var(--danger); }
+
+/* ==================== GEHIHI OFFICE PC v5.0 UI STYLES ==================== */
+.hub-link-btn {
+  color: var(--accent);
+  font-weight: 600;
+  border: 1px dashed var(--accent-border);
+  margin-bottom: 4px;
+}
+.hub-link-btn:hover {
+  background: var(--accent-light);
+}
+.tile-pin-badge {
+  position: absolute;
+  top: 8px;
+  right: 34px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+}
+
+/* Bottom Sheet (+ Tạo mới) */
+@keyframes bs-slide-up {
+  from { transform: translateY(42px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.bottom-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 460;
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.bottom-sheet-panel {
+  width: min(760px, 100%);
+  background: var(--bg-elevated);
+  color: var(--text);
+  border-radius: 20px 20px 0 0;
+  border: 1px solid var(--border-light);
+  box-shadow: 0 -12px 40px rgba(15, 23, 42, 0.24);
+  padding: 10px 22px 22px;
+  animation: bs-slide-up 0.22s ease-out;
+}
+.bottom-sheet-handle {
+  width: 44px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--border);
+  margin: 0 auto 12px;
+}
+.bottom-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.bottom-sheet-head h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+.bottom-sheet-head span {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+.bottom-sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 720px) {
+  .bottom-sheet-grid { grid-template-columns: 1fr; }
+}
+.bs-choice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border-light);
+  background: var(--bg-surface);
+  color: var(--text);
+  text-align: left;
+  transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s;
+}
+.bs-choice-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-md);
+}
+.bs-choice-card.docs:hover { border-color: #185ABD; }
+.bs-choice-card.slides:hover { border-color: #C43E1C; }
+.bs-choice-card.import:hover { border-color: #0F766E; }
+.bs-choice-ico {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: var(--bg-chrome);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #0F766E;
+}
+.bs-choice-text strong {
+  display: block;
+  font-size: 14px;
+  margin-bottom: 3px;
+}
+.bs-choice-text span {
+  display: block;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+.bottom-sheet-foot {
+  margin-top: 12px;
+  display: flex;
+  justify-content: center;
+}
+
+/* Format Painter Locked State */
+.rbtn-lg.painter-locked {
+  background: rgba(245, 158, 11, 0.22) !important;
+  border-color: #D97706 !important;
+  color: #92400E !important;
+  box-shadow: inset 0 0 0 1px #D97706;
+}
+.word-content.painter-cursor {
+  cursor: cell !important;
+}
+
+/* Typesetting Popover */
+.typeset-popover {
+  position: fixed;
+  z-index: 440;
+  width: 292px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  box-shadow: var(--shadow-lg);
+  padding: 6px;
+}
+.typeset-popover button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  text-align: left;
+  color: var(--text);
+}
+.typeset-popover button:hover {
+  background: var(--accent-light);
+  color: var(--accent);
+}
+.typeset-popover .ts-all-btn {
+  background: var(--accent-light);
+  color: var(--accent);
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+/* 4-Field Direct Margin Inputs & Paper Color Swatches on Ribbon */
+.margin-inputs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 3px 8px;
+  align-items: center;
+}
+.margin-num-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+.margin-num-field input {
+  width: 50px;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg-surface);
+  color: var(--text);
+  font-size: 11.5px;
+  text-align: center;
+}
+.paper-swatch-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.paper-swatch-btn {
+  padding: 2px 7px;
+  height: 24px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  font-size: 11px;
+  color: #1E293B;
+  font-weight: 600;
+}
+.paper-swatch-btn.active {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Ribbon View Checkboxes */
+.ribbon-check-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 4px;
+}
+.ribbon-check-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* Cover Page 4-Template Gallery */
+.cover-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.cover-tpl-card {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  border: 1.5px solid var(--border-light);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  color: var(--text);
+  text-align: left;
+}
+.cover-tpl-card:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+.cover-mini-sheet {
+  width: 66px;
+  height: 88px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
+/* Symbol Categories */
+.sym-cat-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin: 8px 0 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+/* Linked TOC & Footnotes & Comment Highlight */
+.toc-block a.toc-jump-link {
+  color: #185ABD;
+  text-decoration: none;
+  flex: 1;
+}
+.toc-block a.toc-jump-link:hover {
+  text-decoration: underline;
+}
+.doc-fn-ref {
+  font-size: 0.72em;
+  color: #185ABD;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0 1px;
+  user-select: none;
+}
+.doc-fn-ref:hover {
+  background: rgba(24, 90, 189, 0.12);
+  border-radius: 3px;
+}
+.doc-footnotes-section {
+  margin-top: 26px;
+  padding-top: 10px;
+  border-top: 1px solid #94A3B8;
+  font-size: 9.5pt;
+  line-height: 1.45;
+  color: #334155;
+}
+.doc-fn-item {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 3px 0;
+}
+.doc-fn-num {
+  color: #185ABD;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.doc-comment-highlight {
+  background: rgba(254, 240, 138, 0.65);
+  border-bottom: 1.5px solid #D97706;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+/* Eye Protection Mode, Gridlines & Two-Page Spread */
+.word-paper.eye-care-paper {
+  background: #CCE8CF !important;
+  color: #102A19 !important;
+}
+.word-paper.eye-care-paper .word-content,
+.word-paper.eye-care-paper .word-hf {
+  color: #102A19 !important;
+}
+.word-paper.eye-care-paper .latex-display {
+  background: rgba(255, 255, 255, 0.55);
+  border-color: #93C59B;
+  color: #102A19;
+}
+.word-paper.show-gridlines {
+  background-image:
+    linear-gradient(to right, rgba(24, 90, 189, 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(24, 90, 189, 0.11) 1px, transparent 1px) !important;
+  background-size: 37.8px 37.8px !important;
+}
+.word-paper.two-page-spread {
+  position: relative;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
+}
+.word-paper.two-page-spread::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 28px;
+  transform: translateX(-50%);
+  background: linear-gradient(to right, rgba(15, 23, 42, 0.08), var(--bg-canvas) 35%, var(--bg-canvas) 65%, rgba(15, 23, 42, 0.08));
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* Track Changes (<ins> / <del>) */
+ins.tc-ins {
+  text-decoration: underline;
+  text-decoration-color: #0F766E;
+  text-decoration-thickness: 2px;
+  background: rgba(16, 185, 129, 0.14);
+  color: #065F46;
+  padding: 0 1px;
+  border-radius: 2px;
+}
+del.tc-del {
+  text-decoration: line-through;
+  text-decoration-color: #DC2626;
+  background: rgba(239, 68, 68, 0.14);
+  color: #991B1B;
+  padding: 0 1px;
+  border-radius: 2px;
+  user-select: none;
+}
+
+/* Floating Gehihi AI Prompt Bar at Caret */
+#gehihi-inline-ai-bar {
+  position: fixed;
+  z-index: 455;
+  width: min(500px, calc(100vw - 24px));
+  background: var(--bg-elevated);
+  color: var(--text);
+  border: 1.5px solid #0F6CBD;
+  border-radius: 14px;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.28);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.inline-ai-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0F6CBD;
+}
+.inline-ai-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.inline-ai-row input {
+  flex: 1;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text);
+  font-size: 13px;
+}
+.inline-ai-row input:focus {
+  outline: none;
+  border-color: #0F6CBD;
+  box-shadow: 0 0 0 2px rgba(15, 108, 189, 0.18);
+}
+.inline-ai-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.inline-ai-chip {
+  padding: 3px 9px;
+  border-radius: 99px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-chrome);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.inline-ai-chip:hover {
+  border-color: #0F6CBD;
+  color: #0F6CBD;
+  background: var(--accent-light);
+}
+.inline-ai-status {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* KaTeX alignment inside Docs */
+.latex-math-node .katex-display {
+  margin: 0 !important;
+}
+.latex-math-node .katex {
+  font-size: 1.05em;
+}
+
 

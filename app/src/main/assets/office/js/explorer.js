@@ -1,13 +1,14 @@
 /* ============================================================================
-   Office PC Hub & Windows-Style File Explorer v3.0
-   Fluent Hero Banner, Color Tags, PIN Lock Badges, Quick Preview, 14 Templates
+   Gehihi Office PC v5.0 Hub & File Explorer
+   Hero Greeting Banner, Mở liên kết (Google Docs/Drive), Ghim nhanh,
+   Đồng bộ nhanh, Bottom Sheet + Tạo mới, Color Tags, PIN Lock & Quick Preview
    ============================================================================ */
 (function () {
   const S = () => window.OfficeStorage;
   const A = () => window.OfficeApp;
 
   const state = {
-    section: 'home', // home | templates | files | word | ppt | starred | trash | tag:<id>
+    section: 'home', // home | frequent | templates | files | word | ppt | pdf | starred | trash | tag:<id>
     currentFolderId: null,
     viewMode: 'tiles',
     sortBy: 'updatedAt',
@@ -69,6 +70,13 @@
   function sortItems(items) {
     const dir = state.sortDir === 'asc' ? 1 : -1;
     return items.slice().sort((a, b) => {
+      if (state.section === 'frequent') {
+        const pinDiff = (Number(!!b.pinned) - Number(!!a.pinned));
+        if (pinDiff !== 0) return pinDiff;
+        const cntDiff = ((b.openCount || 0) - (a.openCount || 0));
+        if (cntDiff !== 0) return cntDiff;
+        return ((b.lastOpenedAt || b.updatedAt || 0) - (a.lastOpenedAt || a.updatedAt || 0));
+      }
       if (state.sortBy === 'title') return (a.title || a.name || '').localeCompare(b.title || b.name || '', 'vi') * dir;
       if (state.sortBy === 'type') return String(a.type || 'folder').localeCompare(String(b.type || 'folder')) * dir;
       if (state.sortBy === 'size') return ((a._size || 0) - (b._size || 0)) * dir;
@@ -113,6 +121,7 @@
     const pptCount = activeFiles.filter((f) => f.type === 'ppt').length;
     const pdfCount = activeFiles.filter((f) => f.type === 'pdf').length;
     const starCount = activeFiles.filter((f) => f.starred).length;
+    const freqCount = activeFiles.filter((f) => f.pinned || (f.openCount || 0) > 0).length;
     const trashCount = ws.files.filter((f) => f.isTrashed).length + ws.folders.filter((f) => f.isTrashed).length;
     const totalTpl = S().WORD_TEMPLATES.length + S().PPT_TEMPLATES.length;
 
@@ -125,12 +134,16 @@
     return `
       <aside class="hub-sidebar">
         <button class="hub-create-btn" id="hub-btn-create">${window.icon('plus', 17)}<span>Tạo mới</span></button>
+        <button class="hub-nav-item hub-link-btn" id="hub-btn-open-url" data-hub-action="open-url">
+          ${window.icon('cloudLink', 18)}<span>Mở liên kết</span>
+        </button>
         ${navBtn('home', 'home', 'Trang chủ')}
+        ${navBtn('frequent', 'pin', 'Ghim nhanh', freqCount)}
         ${navBtn('templates', 'template', 'Kho mẫu PC', totalTpl)}
         ${navBtn('files', 'folderLine', 'Tệp của tôi', activeFiles.length)}
         <div class="hub-nav-sep"></div>
-        ${navBtn('word', 'wordBadge', 'Microsoft Word', wordCount)}
-        ${navBtn('ppt', 'pptBadge', 'PowerPoint', pptCount)}
+        ${navBtn('word', 'wordBadge', 'Gehihi Docs', wordCount)}
+        ${navBtn('ppt', 'pptBadge', 'Gehihi Slides', pptCount)}
         ${navBtn('pdf', 'pdfBadge', 'Tài liệu PDF', pdfCount)}
         <div class="hub-nav-sep"></div>
         ${navBtn('starred', 'star', 'Đã gắn sao', starCount)}
@@ -156,8 +169,8 @@
         <h1 class="hub-title">Kho mẫu chuyên nghiệp (${wLen + pLen} mẫu)</h1>
         <div style="margin-left:auto;display:flex;gap:6px;">
           <button class="btn btn-sm ${state.templateFilter === 'all' ? 'btn-primary' : ''}" data-tpl-filter="all">Tất cả (${wLen + pLen})</button>
-          <button class="btn btn-sm ${state.templateFilter === 'word' ? 'btn-primary' : ''}" data-tpl-filter="word">Word (${wLen})</button>
-          <button class="btn btn-sm ${state.templateFilter === 'ppt' ? 'btn-primary' : ''}" data-tpl-filter="ppt">PowerPoint (${pLen})</button>
+          <button class="btn btn-sm ${state.templateFilter === 'word' ? 'btn-primary' : ''}" data-tpl-filter="word">Gehihi Docs (${wLen})</button>
+          <button class="btn btn-sm ${state.templateFilter === 'ppt' ? 'btn-primary' : ''}" data-tpl-filter="ppt">Gehihi Slides (${pLen})</button>
         </div>
       </div>
       <div class="hub-scroll">
@@ -192,6 +205,7 @@
     const isTrash = state.section === 'trash';
     const isFiles = state.section === 'files';
     const isHome = state.section === 'home';
+    const isFrequent = state.section === 'frequent';
     const isTag = state.section.startsWith('tag:');
     const activeTagId = isTag ? state.section.slice(4) : null;
     const q = state.search.trim();
@@ -206,6 +220,8 @@
     } else if (isHome) {
       folders = q ? ws.folders.filter((f) => !f.isTrashed && f.name.toLowerCase().includes(q.toLowerCase())) : ws.folders.filter((f) => !f.isTrashed && !f.parentId);
       files = ws.files.filter((f) => !f.isTrashed && matchesSearch(f, q));
+    } else if (isFrequent) {
+      files = ws.files.filter((f) => !f.isTrashed && (f.pinned || (f.openCount || 0) > 0) && matchesSearch(f, q));
     } else if (state.section === 'word') {
       files = ws.files.filter((f) => !f.isTrashed && f.type === 'word' && matchesSearch(f, q));
     } else if (state.section === 'ppt') {
@@ -229,35 +245,36 @@
     const heroHtml = isHome && !q ? `
       <div class="hub-hero">
         <div style="z-index:1;">
-          <h2>${greetingText()} Sẵn sàng làm việc cùng Office PC 4.1</h2>
-          <p>Soạn thảo Docs (mở sạch .docx), trình chiếu Slides (Smart Guides), xem &amp; viết bút S-Pen trực tiếp lên PDF chuẩn PC.</p>
+          <h2>${greetingText()} Sẵn sàng làm việc cùng Gehihi Office PC v5.0</h2>
+          <p>5 tab Ribbon PC (Docs, .docx), trình chiếu Slides (.pptx), PDF Viewer mượt mà, Bút Lenovo không đứt nét, KaTeX &amp; Gemini AI tại con trỏ (<code>/ai</code>).</p>
         </div>
         <div class="hub-hero-stats">
           <div class="hero-stat"><strong>${activeAll.length}</strong><span>Tất cả tệp</span></div>
-          <div class="hero-stat"><strong>${activeAll.filter((f) => f.type === 'word').length}</strong><span>Word</span></div>
-          <div class="hero-stat"><strong>${activeAll.filter((f) => f.type === 'ppt').length}</strong><span>PowerPoint</span></div>
+          <div class="hero-stat"><strong>${activeAll.filter((f) => f.type === 'word').length}</strong><span>Docs</span></div>
+          <div class="hero-stat"><strong>${activeAll.filter((f) => f.type === 'ppt').length}</strong><span>Slides</span></div>
           <div class="hero-stat"><strong>${activeAll.filter((f) => f.type === 'pdf').length}</strong><span>PDF</span></div>
         </div>
       </div>` : '';
 
     const quickHtml = isHome && !q ? `
       <div class="quick-new-strip">
-        <button class="quick-card" data-use-tpl="w-blank">${window.icon('wordBadge', 34)}<div class="quick-card-text"><strong>Word trống</strong><span>Soạn thảo văn bản</span></div></button>
+        <button class="quick-card" data-use-tpl="w-blank">${window.icon('wordBadge', 34)}<div class="quick-card-text"><strong>Gehihi Docs mới</strong><span>Khổ A4 chuẩn PC</span></div></button>
         <button class="quick-card" data-use-tpl="w-cong-van">${window.icon('wordBadge', 34)}<div class="quick-card-text"><strong>Công văn NĐ 30</strong><span>Chuẩn hành chính VN</span></div></button>
-        <button class="quick-card" data-use-tpl="p-blank">${window.icon('pptBadge', 34)}<div class="quick-card-text"><strong>PowerPoint trống</strong><span>Trình chiếu 16:9</span></div></button>
-        <button class="quick-card" data-use-tpl="p-company">${window.icon('pptBadge', 34)}<div class="quick-card-text"><strong>Company Profile</strong><span>Mẫu cực quang mới</span></div></button>
+        <button class="quick-card" data-use-tpl="p-blank">${window.icon('pptBadge', 34)}<div class="quick-card-text"><strong>Gehihi Slides mới</strong><span>Tỉ lệ 16:9</span></div></button>
+        <button class="quick-card" data-hub-quick-url="1">${window.icon('cloudLink', 30)}<div class="quick-card-text"><strong>Mở liên kết</strong><span>Google Docs / Drive</span></div></button>
       </div>` : '';
 
     const titles = {
-      home: 'Trang chủ Office PC',
+      home: 'Trang chủ Gehihi Office PC',
+      frequent: 'Ghim nhanh (Frequently Used)',
       files: 'Quản lý tệp (File Explorer)',
-      word: 'Tài liệu Microsoft Word',
-      ppt: 'Bản trình chiếu PowerPoint',
-      pdf: 'Tài liệu PDF & Chú thích S-Pen',
+      word: 'Tài liệu Gehihi Docs (.docx)',
+      ppt: 'Bản trình chiếu Gehihi Slides (.pptx)',
+      pdf: 'Tài liệu PDF & Chú thích Bút Lenovo',
       starred: 'Tài liệu đã gắn sao',
       trash: 'Thùng rác (Recycle Bin)'
     };
-    const headerTitle = isTag ? `Thẻ: ${(tagInfo(activeTagId) || {}).label || ''}` : (titles[state.section] || 'Office PC');
+    const headerTitle = isTag ? `Thẻ: ${(tagInfo(activeTagId) || {}).label || ''}` : (titles[state.section] || 'Gehihi Office PC');
     const crumbs = isFiles ? getFolderPath(ws, state.currentFolderId) : [];
 
     const selectedArr = Array.from(state.selectedIds);
@@ -287,7 +304,7 @@
 
     let filesHtml = '';
     if (!sortedFiles.length && !sortedFolders.length) {
-      filesHtml = `<div class="empty-state">${window.icon(isTrash ? 'trash' : 'folderLine', 46)}<div style="font-size:15px;font-weight:600;color:var(--text);">${isTrash ? 'Thùng rác đang trống' : 'Chưa có tệp nào phù hợp'}</div><div style="font-size:12.5px;">Nhấn "Tạo mới" hoặc "Nhập tệp" để bắt đầu làm việc.</div></div>`;
+      filesHtml = `<div class="empty-state">${window.icon(isTrash ? 'trash' : isFrequent ? 'pin' : 'folderLine', 46)}<div style="font-size:15px;font-weight:600;color:var(--text);">${isTrash ? 'Thùng rác đang trống' : isFrequent ? 'Chưa có tệp nào được ghim hoặc mở gần đây' : 'Chưa có tệp nào phù hợp'}</div><div style="font-size:12.5px;">${isFrequent ? 'Bấm chuột phải (hoặc nút ⋮) vào một tệp để chọn "Ghim vào Ghim nhanh".' : 'Nhấn "+ Tạo mới", "Mở liên kết" hoặc "Nhập tệp" để bắt đầu.'}</div></div>`;
     } else if (state.viewMode === 'details') {
       const sortArrow = (k) => state.sortBy === k ? (state.sortDir === 'asc' ? ' ▲' : ' ▼') : '';
       filesHtml = `<div class="section-heading"><span>Tệp tin (${sortedFiles.length})</span></div>
@@ -295,40 +312,42 @@
           <th style="width:36px;"><input type="checkbox" id="chk-all" ${sortedFiles.length && sortedFiles.every((f) => state.selectedIds.has(f.id)) ? 'checked' : ''}></th>
           <th data-sort="title">Tên tệp${sortArrow('title')}</th>
           <th style="width:110px;">Thẻ</th>
-          <th data-sort="type" style="width:110px;">Loại${sortArrow('type')}</th>
-          <th style="width:140px;">Thư mục</th>
+          <th data-sort="type" style="width:124px;">Loại${sortArrow('type')}</th>
+          <th style="width:130px;">Thư mục</th>
           <th data-sort="updatedAt" style="width:136px;">Sửa gần nhất${sortArrow('updatedAt')}</th>
           <th data-sort="size" style="width:84px;">Dung lượng${sortArrow('size')}</th>
-          <th style="width:115px;text-align:right;">Thao tác</th>
+          <th style="width:134px;text-align:right;">Thao tác</th>
         </tr></thead><tbody>
         ${sortedFiles.map((f) => `<tr class="${state.selectedIds.has(f.id) ? 'selected' : ''}" data-ctx-file="${f.id}">
           <td><input type="checkbox" data-chk-file="${f.id}" ${state.selectedIds.has(f.id) ? 'checked' : ''}></td>
-          <td><div class="file-cell-name" data-open-file="${f.id}">${window.icon(S().fileBadgeIcon(f.type), 22)}<span>${S().escHtml(f.title)}</span>${f.pin ? window.icon('lock', 13) : ''}</div></td>
+          <td><div class="file-cell-name" data-open-file="${f.id}">${window.icon(S().fileBadgeIcon(f.type), 22)}<span>${S().escHtml(f.title)}</span>${f.pinned ? window.icon('pinFill', 13) : ''}${f.pin ? window.icon('lock', 13) : ''}</div></td>
           <td>${renderTagPill(f.tag)}</td>
-          <td>${f.type === 'word' ? 'Word (.doc)' : f.type === 'pdf' ? 'Tài liệu PDF (.pdf)' : 'PowerPoint'}</td>
+          <td>${f.type === 'word' ? 'Gehihi Docs' : f.type === 'pdf' ? 'Tài liệu PDF' : 'Gehihi Slides'}</td>
           <td style="color:var(--text-muted);">${S().escHtml(folderName(ws, f.folderId))}</td>
           <td style="color:var(--text-muted);">${S().formatDate(f.updatedAt)}</td>
           <td style="color:var(--text-muted);">${S().formatBytes(f._size)}</td>
           <td><div class="row-actions">
+            ${!isTrash ? `<button class="icon-act" data-pin-file="${f.id}" title="${f.pinned ? 'Bỏ ghim nhanh' : 'Ghim nhanh'}">${window.icon(f.pinned ? 'pinFill' : 'pin', 14)}</button>` : ''}
             ${!isTrash ? `<button class="icon-act" data-preview-file="${f.id}" title="Xem nhanh">${window.icon('eye', 15)}</button>` : ''}
             ${!isTrash ? `<button class="icon-act ${f.starred ? 'starred' : ''}" data-star-file="${f.id}">${window.icon(f.starred ? 'starFill' : 'star', 15)}</button>` : ''}
             <button class="icon-act" data-file-more="${f.id}">${window.icon('more', 15)}</button>
           </div></td>
         </tr>`).join('')}</tbody></table></div>`;
     } else {
-      filesHtml = `<div class="section-heading"><span>${isHome ? 'Tài liệu gần đây' : 'Tệp tin'} (${sortedFiles.length})</span></div>
+      filesHtml = `<div class="section-heading"><span>${isHome ? 'Tài liệu gần đây' : isFrequent ? 'Tệp ghim & hay dùng' : 'Tệp tin'} (${sortedFiles.length})</span></div>
         <div class="tiles-grid">
           ${sortedFiles.map((f) => `<div class="file-tile ${state.selectedIds.has(f.id) ? 'selected' : ''}" data-open-file="${f.id}" data-ctx-file="${f.id}">
             <div class="tile-preview">
               <input type="checkbox" class="tile-check" data-chk-file="${f.id}" ${state.selectedIds.has(f.id) ? 'checked' : ''}>
               ${renderFilePreview(f)}
+              ${f.pinned ? `<span class="tile-pin-badge" title="Đã ghim nhanh">${window.icon('pinFill', 12)}</span>` : ''}
               ${f.pin ? `<span class="tile-lock-badge">${window.icon('lock', 11)} Khóa</span>` : ''}
               <button class="icon-act tile-more" data-file-more="${f.id}">${window.icon('more', 16)}</button>
             </div>
             <div class="tile-meta">
               <div class="tile-title">${window.icon(S().fileBadgeIcon(f.type), 18)}<span>${S().escHtml(f.title)}</span></div>
               <div class="tile-sub">
-                <span>${S().formatDate(f.updatedAt)}</span>
+                <span>${f.openCount ? `Mở ${f.openCount}× • ` : ''}${S().formatDate(f.updatedAt)}</span>
                 <div style="display:flex;align-items:center;gap:4px;">
                   ${renderTagPill(f.tag)}
                   ${!isTrash ? `<button class="icon-act ${f.starred ? 'starred' : ''}" style="width:22px;height:22px;" data-star-file="${f.id}">${window.icon(f.starred ? 'starFill' : 'star', 14)}</button>` : ''}
@@ -344,6 +363,7 @@
         <h1 class="hub-title">${headerTitle}</h1>
         <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;">
           ${isTrash ? `<button class="btn btn-danger btn-sm" id="btn-empty-trash">${window.icon('trash', 15)} Dọn sạch thùng rác</button>` : `
+            <button class="btn btn-sm" id="btn-quick-sync" title="Quét lại tệp mới sửa trong thư mục làm việc">${window.icon('sync', 15)} Đồng bộ nhanh</button>
             <button class="btn btn-sm" id="btn-new-folder">${window.icon('folderPlus', 15)} Thư mục mới</button>
             <button class="btn btn-sm" id="btn-import-device">${window.icon('import', 15)} Nhập tệp</button>
             <button class="btn btn-sm" id="btn-backup-ws">${window.icon('export', 15)} Sao lưu</button>`}
@@ -381,6 +401,7 @@
     ] : [
       { label: 'Mở tài liệu', icon: S().fileBadgeIcon(file.type), action: () => A().openFile(file.id) },
       { label: 'Xem nhanh (Quick Preview)', icon: 'eye', action: () => A().quickPreviewFile(file.id) },
+      { label: file.pinned ? 'Bỏ ghim khỏi Ghim nhanh' : 'Ghim vào Ghim nhanh', icon: file.pinned ? 'pinFill' : 'pin', action: () => A().togglePinFile(file.id) },
       { label: file.starred ? 'Bỏ gắn sao' : 'Gắn sao yêu thích', icon: file.starred ? 'starFill' : 'star', action: () => A().toggleStar(file.id) },
       { label: 'Gắn thẻ màu phân loại...', icon: 'tag', action: () => A().promptSetTag(file.id) },
       { sep: true },
@@ -424,11 +445,17 @@
     container.querySelectorAll('[data-hub-nav]').forEach((btn) => {
       btn.onclick = () => { state.section = btn.dataset.hubNav; state.selectedIds.clear(); if (state.section !== 'files') state.currentFolderId = null; A().render(); };
     });
+    const openUrlBtn = container.querySelector('#hub-btn-open-url');
+    if (openUrlBtn) openUrlBtn.onclick = () => window.OfficeFileDispatcher.openUrlModal();
+    container.querySelectorAll('[data-hub-quick-url]').forEach((b) => {
+      b.onclick = () => window.OfficeFileDispatcher.openUrlModal();
+    });
     const createBtn = container.querySelector('#hub-btn-create');
-    if (createBtn) createBtn.onclick = () => A().showCreateDialog(state.currentFolderId);
+    if (createBtn) createBtn.onclick = () => A().showCreateBottomSheet(state.currentFolderId);
     container.querySelectorAll('[data-tpl-filter]').forEach((b) => { b.onclick = () => { state.templateFilter = b.dataset.tplFilter; A().render(); }; });
     container.querySelectorAll('[data-use-tpl]').forEach((b) => { b.onclick = () => A().createFromTemplate(b.dataset.useTpl, state.currentFolderId); });
     container.querySelectorAll('[data-crumb]').forEach((b) => { b.onclick = () => { state.currentFolderId = b.dataset.crumb || null; state.selectedIds.clear(); A().render(); }; });
+    const syncBtn = container.querySelector('#btn-quick-sync'); if (syncBtn) syncBtn.onclick = () => A().quickSyncWorkspace();
     const nf = container.querySelector('#btn-new-folder'); if (nf) nf.onclick = () => A().promptNewFolder(state.currentFolderId);
     const im = container.querySelector('#btn-import-device'); if (im) im.onclick = () => A().importFromDevice();
     const bk = container.querySelector('#btn-backup-ws'); if (bk) bk.onclick = () => A().exportWorkspaceBackup();
@@ -465,6 +492,7 @@
 
     container.querySelectorAll('[data-open-folder]').forEach((el) => { el.onclick = () => { const f = ws.folders.find((x) => x.id === el.dataset.openFolder); if (!f || f.isTrashed) return; state.section = 'files'; state.currentFolderId = f.id; state.selectedIds.clear(); A().render(); }; });
     container.querySelectorAll('[data-open-file]').forEach((el) => { el.onclick = () => { const f = ws.files.find((x) => x.id === el.dataset.openFile); if (!f) return; if (f.isTrashed) A().toast('Hãy khôi phục tệp khỏi Thùng rác trước.'); else A().openFile(f.id); }; });
+    container.querySelectorAll('[data-pin-file]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); A().togglePinFile(b.dataset.pinFile); }; });
     container.querySelectorAll('[data-preview-file]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); A().quickPreviewFile(b.dataset.previewFile); }; });
     container.querySelectorAll('[data-star-file]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); A().toggleStar(b.dataset.starFile); }; });
     container.querySelectorAll('[data-file-more]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); const f = ws.files.find((x) => x.id === b.dataset.fileMore); if (f) { const r = b.getBoundingClientRect(); showFileContextMenu(f, r.left, r.bottom + 4); } }; });

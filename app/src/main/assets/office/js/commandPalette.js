@@ -1,5 +1,5 @@
 /* ============================================================================
-   Office PC v4.0 — Desktop Command Palette (Ctrl + K)
+   Gehihi Office PC v5.0 — Desktop Command Palette (Ctrl + K)
    Vietnamese diacritic-insensitive search, arrow navigation & shortcut badges
    ============================================================================ */
 (function () {

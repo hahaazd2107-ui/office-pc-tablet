@@ -258,6 +258,199 @@ class NativeBridge(
         }
     }
 
+    private fun deliverUrlDownloadResult(reqId: String, payload: JSONObject) {
+        val js = "window.__onNativeUrlDownloaded && window.__onNativeUrlDownloaded(" +
+            "${JSONObject.quote(reqId)}, $payload)"
+        activity.runOnUiThread {
+            try {
+                webView.evaluateJavascript(js, null)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun parseFileNameFromDisposition(disposition: String?): String {
+        if (disposition.isNullOrBlank()) return ""
+        return try {
+            val utf8Match = Regex("""filename\*\s*=\s*UTF-8''([^;]+)""", RegexOption.IGNORE_CASE)
+                .find(disposition)
+            if (utf8Match != null) {
+                java.net.URLDecoder.decode(utf8Match.groupValues[1].trim().trim('"'), "UTF-8")
+            } else {
+                val plainMatch = Regex("""filename\s*=\s*"?([^";]+)"?""", RegexOption.IGNORE_CASE)
+                    .find(disposition)
+                plainMatch?.groupValues?.get(1)?.trim() ?: ""
+            }
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun inferExtFromMime(mime: String): String {
+        val m = mime.lowercase(Locale.US)
+        return when {
+            m.contains("wordprocessingml") -> ".docx"
+            m.contains("presentationml") -> ".pptx"
+            m.contains("pdf") -> ".pdf"
+            m.contains("markdown") -> ".md"
+            m.contains("csv") -> ".csv"
+            m.contains("text/plain") -> ".txt"
+            else -> ""
+        }
+    }
+
+    @JavascriptInterface
+    fun downloadUrlToBlobAsync(reqId: String, urlString: String, suggestedName: String) {
+        cancelledReqIds.remove(reqId)
+        val future = httpExecutor.submit {
+            var conn: HttpURLConnection? = null
+            var destFile: File? = null
+            try {
+                if (!isNetworkOnline()) {
+                    deliverUrlDownloadResult(reqId, JSONObject().apply {
+                        put("ok", false)
+                        put("error", "Không có kết nối mạng. Vui lòng kiểm tra Wi-Fi/4G.")
+                    })
+                    return@submit
+                }
+                var currentUrl = urlString.trim()
+                var status = 0
+                var hops = 0
+                while (hops < 6) {
+                    if (cancelledReqIds.contains(reqId)) {
+                        deliverUrlDownloadResult(reqId, JSONObject().apply {
+                            put("ok", false); put("cancelled", true); put("error", "Đã hủy tải liên kết.")
+                        })
+                        return@submit
+                    }
+                    val url = URL(currentUrl)
+                    val protocol = url.protocol.lowercase(Locale.US)
+                    if (protocol != "http" && protocol != "https") {
+                        deliverUrlDownloadResult(reqId, JSONObject().apply {
+                            put("ok", false); put("error", "Chỉ hỗ trợ liên kết HTTP/HTTPS.")
+                        })
+                        return@submit
+                    }
+                    conn = (url.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        instanceFollowRedirects = false
+                        connectTimeout = 15000
+                        readTimeout = 60000
+                        useCaches = false
+                        setRequestProperty("User-Agent", "GehihiOfficePC/5.0 Android")
+                    }
+                    activeConnections[reqId] = conn
+                    status = conn.responseCode
+                    if (status in listOf(301, 302, 303, 307, 308)) {
+                        val loc = conn.getHeaderField("Location")
+                        try { conn.disconnect() } catch (_: Exception) {}
+                        if (loc.isNullOrBlank()) break
+                        currentUrl = URL(url, loc).toString()
+                        hops++
+                        continue
+                    }
+                    break
+                }
+
+                val activeConn = conn ?: throw Exception("Không thể mở kết nối tới liên kết.")
+                if (status !in 200..299) {
+                    val hint = when (status) {
+                        401, 403 -> "Liên kết bị từ chối quyền truy cập (HTTP $status). Hãy bật chia sẻ \"Bất kỳ ai có liên kết\" trên Google Docs/Drive."
+                        404 -> "Không tìm thấy tệp tại liên kết này (HTTP 404)."
+                        else -> "Máy chủ trả về lỗi HTTP $status."
+                    }
+                    deliverUrlDownloadResult(reqId, JSONObject().apply {
+                        put("ok", false); put("status", status); put("error", hint)
+                    })
+                    return@submit
+                }
+
+                val contentType = activeConn.contentType ?: ""
+                val disposition = activeConn.getHeaderField("Content-Disposition")
+                var fileName = parseFileNameFromDisposition(disposition).ifBlank { suggestedName.trim() }
+                if (fileName.isBlank()) {
+                    fileName = URL(currentUrl).path.substringAfterLast('/').ifBlank { "tai-lieu-tu-lien-ket" }
+                }
+                if (!fileName.contains('.')) {
+                    fileName += inferExtFromMime(contentType)
+                }
+
+                val isGoogleLink = urlString.contains("google.com", ignoreCase = true)
+                if (contentType.lowercase(Locale.US).contains("text/html") && isGoogleLink) {
+                    deliverUrlDownloadResult(reqId, JSONObject().apply {
+                        put("ok", false)
+                        put("error", "Google yêu cầu đăng nhập để tải tệp này. Hãy mở tệp trên Google Docs/Drive → Chia sẻ → chọn \"Bất kỳ ai có đường liên kết (Người xem)\" rồi thử lại.")
+                    })
+                    return@submit
+                }
+
+                val blobName = "blob_${System.currentTimeMillis()}_${(1000..9999).random()}.bin"
+                destFile = File(activity.blobsDir, blobName)
+                val magicBuf = ByteArray(16)
+                var magicLen = 0
+                var totalBytes = 0L
+                val buf = ByteArray(64 * 1024)
+                val maxBytes = 80L * 1024L * 1024L
+
+                activeConn.inputStream.use { input ->
+                    destFile.outputStream().use { out ->
+                        while (true) {
+                            if (cancelledReqIds.contains(reqId)) {
+                                throw InterruptedException("ABORTED")
+                            }
+                            val read = input.read(buf)
+                            if (read <= 0) break
+                            totalBytes += read
+                            if (totalBytes > maxBytes) {
+                                destFile.delete()
+                                deliverUrlDownloadResult(reqId, JSONObject().apply {
+                                    put("ok", false); put("error", "Tệp vượt quá giới hạn dung lượng 80 MB.")
+                                })
+                                return@submit
+                            }
+                            if (magicLen < 16) {
+                                val take = minOf(16 - magicLen, read)
+                                System.arraycopy(buf, 0, magicBuf, magicLen, take)
+                                magicLen += take
+                            }
+                            out.write(buf, 0, read)
+                        }
+                        out.flush()
+                    }
+                }
+
+                val magicHex = magicBuf.copyOf(magicLen).joinToString("") { "%02x".format(it) }
+                deliverUrlDownloadResult(reqId, JSONObject().apply {
+                    put("ok", true)
+                    put("fileName", fileName)
+                    put("mimeType", contentType)
+                    put("byteSize", totalBytes)
+                    put("magicHex", magicHex)
+                    put("blobName", blobName)
+                    put("blobUrl", "https://appassets.androidplatform.net/blobs/$blobName")
+                })
+            } catch (e: Exception) {
+                try { destFile?.delete() } catch (_: Exception) {}
+                val cancelled = cancelledReqIds.contains(reqId) || e is InterruptedException
+                val errMsg = when {
+                    cancelled -> "Đã hủy tải liên kết."
+                    e is UnknownHostException -> "Không thể kết nối tới máy chủ. Kiểm tra mạng Wi-Fi/4G."
+                    e is SocketTimeoutException -> "Quá thời gian chờ khi tải tệp từ liên kết."
+                    else -> e.message ?: "Không thể tải tệp từ liên kết."
+                }
+                deliverUrlDownloadResult(reqId, JSONObject().apply {
+                    put("ok", false); put("cancelled", cancelled); put("error", errMsg)
+                })
+            } finally {
+                activeConnections.remove(reqId)
+                activeFutures.remove(reqId)
+                cancelledReqIds.remove(reqId)
+                try { conn?.disconnect() } catch (_: Exception) {}
+            }
+        }
+        activeFutures[reqId] = future
+    }
+
     @JavascriptInterface
     fun speakText(text: String, rate: Float) {
         activity.runOnUiThread {

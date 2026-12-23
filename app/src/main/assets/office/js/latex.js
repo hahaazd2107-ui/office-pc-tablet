@@ -1,7 +1,7 @@
 /* ============================================================================
-   Office PC v4.0 — Pure Offline LaTeX Mathematical Formula Engine & Editor
-   Supports \frac, \sqrt[n]{x}, \sum, \prod, \int, \oint, \lim, matrices
-   (pmatrix, bmatrix, vmatrix, cases), Greek letters, accents, sup/sub & AI LaTeX
+   Gehihi Office PC v5.0 — Offline KaTeX Mathematical Formula Engine & Editor
+   Uses bundled KaTeX (vendor/katex/) with pure-JS fallback; supports Toán/Lý/Hóa
+   formulas, \frac, \sqrt[n]{x}, \sum, \int, matrices, Greek letters & AI LaTeX
    ============================================================================ */
 (function () {
   const GREEK = {
@@ -287,25 +287,43 @@
 
   function renderHtml(tex, displayMode = true) {
     const clean = String(tex || '').trim();
-    const inner = parseLatex(clean || 'x');
-    if (displayMode) {
-      return `<div class="latex-math-node latex-display" contenteditable="false" data-latex="${esc(clean)}" data-display="1" title="Nhấp đúp để chỉnh sửa công thức LaTeX">${inner}</div>`;
+    const expr = clean || 'x';
+    let inner = '';
+    if (window.katex && typeof window.katex.renderToString === 'function') {
+      try {
+        inner = window.katex.renderToString(expr, {
+          displayMode: !!displayMode,
+          throwOnError: false,
+          strict: false,
+          trust: false,
+          output: 'html'
+        });
+      } catch (_) {
+        inner = parseLatex(expr);
+      }
+    } else {
+      inner = parseLatex(expr);
     }
-    return `<span class="latex-math-node latex-inline" contenteditable="false" data-latex="${esc(clean)}" data-display="0" title="Nhấp đúp để chỉnh sửa công thức LaTeX">${inner}</span>`;
+    if (displayMode) {
+      return `<div class="latex-math-node latex-display" contenteditable="false" data-latex="${esc(clean)}" data-display="1" title="Nhấp đúp để chỉnh sửa công thức LaTeX (KaTeX)">${inner}</div>`;
+    }
+    return `<span class="latex-math-node latex-inline" contenteditable="false" data-latex="${esc(clean)}" data-display="0" title="Nhấp đúp để chỉnh sửa công thức LaTeX (KaTeX)">${inner}</span>`;
   }
 
   const PRESETS = [
-    { label: 'Phân số', tex: '\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}' },
+    { label: 'Nghiệm bậc 2', tex: 'x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}' },
     { label: 'Tích phân', tex: '\\int_{0}^{\\pi} \\sin(x) \\, dx = 2' },
     { label: 'Tổng Sigma', tex: '\\sum_{i=1}^{n} i^2 = \\frac{n(n+1)(2n+1)}{6}' },
     { label: 'Giới hạn', tex: '\\lim_{x \\to 0} \\frac{\\sin(x)}{x} = 1' },
     { label: 'Ma trận 2×2', tex: 'A = \\begin{pmatrix} a_{11} & a_{12} \\\\ a_{21} & a_{22} \\end{pmatrix}' },
     { label: 'Hệ phương trình', tex: 'f(x) = \\begin{cases} x^2 + 1 & x \\geq 0 \\\\ -x & x < 0 \\end{cases}' },
     { label: 'Đạo hàm riêng', tex: '\\frac{\\partial^2 u}{\\partial t^2} = c^2 \\nabla^2 u' },
-    { label: 'Định lý chuẩn', tex: 'e^{i\\pi} + 1 = 0' }
+    { label: 'Vật lý (Tương đối)', tex: 'E = \\frac{m_0 c^2}{\\sqrt{1 - v^2/c^2}}' },
+    { label: 'Hóa học (Phản ứng)', tex: '\\text{2H}_2 + \\text{O}_2 \\xrightarrow{t^\\circ} \\text{2H}_2\\text{O}' },
+    { label: 'Định lý Euler', tex: 'e^{i\\pi} + 1 = 0' }
   ];
 
-  function openEditorModal({ initialLatex = '\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}', initialDisplay = true, onInsert }) {
+  function openEditorModal({ initialLatex = 'x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}', initialDisplay = true, onInsert }) {
     const A = window.OfficeApp;
     let activeReqId = null;
 

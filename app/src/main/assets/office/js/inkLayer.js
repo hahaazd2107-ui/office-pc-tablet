@@ -1,22 +1,28 @@
 /* ============================================================================
-   Office PC v4.0 — Stylus & Touch Ink Annotation Layer (inkLayer.js)
-   - Hardware pointer discrimination:
-     * pointerType === 'pen' -> Draws / Highlights / Erases with pressure support
-     * pointerType === 'touch' -> Scrolls & 2-finger pinch-zooms naturally (palm rejection!)
-     * pointerType === 'mouse' -> Normal text/slide editing unless "Vẽ bằng chuột" is enabled
-   - Vector stroke persistence + show/hide toggle + crisp SVG composite for PDF Export
+   Gehihi Office PC v5.0 — Stylus & Touch Ink Annotation Layer (inkLayer.js)
+   - Engineered for Lenovo Pencil (USI / Wacom AES) continuous stroke capture:
+     * Direct <canvas> pointer listeners with touch-action: none & setPointerCapture
+     * High-frequency coalesced samples (getCoalescedEvents) + sub-pixel precision
+     * Pressure-sensitive quadratic Bezier interpolation (zero broken strokes!)
+   - Strict hardware discrimination:
+     * pointerType === 'pen' -> Draws / Highlights / Erases continuously
+     * pointerType === 'touch' -> NEVER draws; 1-finger scrolls, 2-finger pinch-zooms
+     * pointerType === 'mouse' -> Normal editing unless "Chuột" draw mode is toggled
+   - Vector stroke persistence + show/hide toggle + smooth Bezier SVG PDF export
    ============================================================================ */
 (function () {
   const INK_COLORS = ['#DC2626', '#185ABD', '#0F172A', '#0F766E', '#7C3AED', '#F59E0B'];
 
   const toolConfig = {
-    enabled: false,       // Whether Ink Annotation bar & pen capture are active
+    enabled: false,       // Whether Ink Annotation bar & Lenovo Pencil capture are active
     tool: 'pen',          // 'pen' | 'highlighter' | 'eraser'
     color: '#DC2626',
     width: 3.5,
     allowMouse: false,    // Optional mouse-draw toggle for desktop mouse / testing
     exportPdf: true       // Include ink annotations when printing / exporting PDF
   };
+
+  const activeSurfaces = new Set();
 
   function distToSegment(px, py, x1, y1, x2, y2) {
     const dx = x2 - x1, dy = y2 - y1;
@@ -39,6 +45,13 @@
     return false;
   }
 
+  function pointPressure(pt, fallback = 0.5) {
+    if (pt && pt.length >= 3 && typeof pt[2] === 'number' && pt[2] > 0) {
+      return Math.max(0.05, Math.min(1.0, pt[2]));
+    }
+    return fallback;
+  }
+
   function drawStrokesOnCanvas(canvas, strokes, visible = true) {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -51,31 +64,59 @@
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = st.color || '#DC2626';
+      const color = st.color || '#DC2626';
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
       const isHi = st.tool === 'highlighter';
       ctx.globalAlpha = isHi ? 0.34 : 0.96;
       const baseW = isHi ? Math.max(14, (st.width || 4) * 3.6) : (st.width || 3.5);
 
       if (pts.length === 1) {
-        ctx.fillStyle = st.color || '#DC2626';
+        const p = pointPressure(pts[0], 0.5);
+        const r = (isHi ? baseW : baseW * (0.65 + p * 0.7)) / 2;
         ctx.beginPath();
-        ctx.arc(pts[0][0], pts[0][1], baseW / 2, 0, Math.PI * 2);
+        ctx.arc(pts[0][0], pts[0][1], Math.max(0.8, r), 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
         return;
       }
 
-      ctx.lineWidth = baseW;
-      ctx.beginPath();
-      ctx.moveTo(pts[0][0], pts[0][1]);
-      for (let i = 1; i < pts.length - 1; i++) {
-        const mx = (pts[i][0] + pts[i + 1][0]) / 2;
-        const my = (pts[i][1] + pts[i + 1][1]) / 2;
-        ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+      if (isHi || pts.length === 2) {
+        // Single continuous quadratic Bezier stroke so highlighter never double-blends
+        ctx.lineWidth = baseW;
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length - 1; i++) {
+          const mx = (pts[i][0] + pts[i + 1][0]) / 2;
+          const my = (pts[i][1] + pts[i + 1][1]) / 2;
+          ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+        }
+        const last = pts[pts.length - 1];
+        ctx.lineTo(last[0], last[1]);
+        ctx.stroke();
+        ctx.restore();
+        return;
       }
-      const last = pts[pts.length - 1];
-      ctx.lineTo(last[0], last[1]);
-      ctx.stroke();
+
+      // Pressure-sensitive smooth quadratic Bezier pen rendering
+      let prevX = pts[0][0];
+      let prevY = pts[0][1];
+      let smoothP = pointPressure(pts[0], 0.5);
+      for (let i = 1; i < pts.length; i++) {
+        const cur = pts[i];
+        const next = i < pts.length - 1 ? pts[i + 1] : null;
+        const endX = next ? (cur[0] + next[0]) / 2 : cur[0];
+        const endY = next ? (cur[1] + next[1]) / 2 : cur[1];
+        const targetP = pointPressure(cur, smoothP);
+        smoothP = smoothP * 0.55 + targetP * 0.45;
+        ctx.lineWidth = Math.max(0.9, baseW * (0.62 + smoothP * 0.78));
+        ctx.beginPath();
+        ctx.moveTo(prevX, prevY);
+        ctx.quadraticCurveTo(cur[0], cur[1], endX, endY);
+        ctx.stroke();
+        prevX = endX;
+        prevY = endY;
+      }
       ctx.restore();
     });
   }
@@ -91,18 +132,28 @@
       if (pts.length === 1) {
         return `<circle cx="${pts[0][0].toFixed(1)}" cy="${pts[0][1].toFixed(1)}" r="${(sw / 2).toFixed(1)}" fill="${st.color || '#DC2626'}" fill-opacity="${op}"/>`;
       }
-      const d = pts.map((p, idx) => `${idx === 0 ? 'M' : 'L'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
+      let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+      for (let i = 1; i < pts.length - 1; i++) {
+        const mx = (pts[i][0] + pts[i + 1][0]) / 2;
+        const my = (pts[i][1] + pts[i + 1][1]) / 2;
+        d += ` Q${pts[i][0].toFixed(1)} ${pts[i][1].toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`;
+      }
+      const last = pts[pts.length - 1];
+      d += ` L${last[0].toFixed(1)} ${last[1].toFixed(1)}`;
       return `<path d="${d}" fill="none" stroke="${st.color || '#DC2626'}" stroke-width="${sw.toFixed(1)}" stroke-opacity="${op}" stroke-linecap="round" stroke-linejoin="round"/>`;
     }).join('');
     return `<svg class="ink-print-svg" viewBox="0 0 ${logicalW} ${logicalH}" width="${logicalW}" height="${logicalH}" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:20;">${paths}</svg>`;
   }
 
+  function refreshAllInteractivity() {
+    activeSurfaces.forEach((fn) => {
+      try { fn(); } catch (_) {}
+    });
+  }
+
   /**
-   * Attaches Stylus-vs-Touch Ink Annotation Layer to a logical paper/slide surface.
-   * - `hostEl`: positioned element representing the paper or slide
-   * - `scrollerEl`: scrollable ancestor (supports 2-finger touch pinch-zoom!)
-   * - `logicalW`, `logicalH`: coordinate space of the surface
-   * - `getStrokes()` / `setStrokes(next)` / `isVisible()` / `onZoomDelta(newZoom)`
+   * Attaches Lenovo Pencil vs Touch Ink Annotation Layer to a logical paper/slide/PDF surface.
+   * Listeners attach directly to <canvas> with touch-action: none and setPointerCapture.
    */
   function attachSurface({ hostEl, scrollerEl, logicalW, logicalH, getStrokes, setStrokes, isVisible, getZoom, onSetZoom }) {
     if (!hostEl) return null;
@@ -114,10 +165,21 @@
     }
     canvas.width = logicalW;
     canvas.height = logicalH;
+    // Enforce anti-cancellation CSS inline as well as via stylesheet
+    canvas.style.touchAction = 'none';
+    canvas.style.userSelect = 'none';
+    canvas.style.webkitUserSelect = 'none';
     drawStrokesOnCanvas(canvas, getStrokes(), isVisible());
 
+    const syncInteractivity = () => {
+      const active = !!(toolConfig.enabled && isVisible());
+      canvas.classList.toggle('ink-active', active);
+    };
+    syncInteractivity();
+    activeSurfaces.add(syncInteractivity);
+
     const toLogical = (clientX, clientY) => {
-      const r = hostEl.getBoundingClientRect();
+      const r = canvas.getBoundingClientRect();
       const sx = r.width > 0 ? logicalW / r.width : 1;
       const sy = r.height > 0 ? logicalH / r.height : 1;
       return [
@@ -126,81 +188,164 @@
       ];
     };
 
-    let activePointerId = null;
+    const round2 = (n) => Math.round(n * 100) / 100;
+    const round3 = (n) => Math.round(n * 1000) / 1000;
+
+    let activePenId = null;
     let currentStroke = null;
     let erasedDuringDrag = false;
+    let baseStrokesCache = null;
+
+    // Touch pan & 2-finger pinch-zoom tracker when canvas is active
+    const touchPoints = new Map();
+    let lastPan = null;
+    let pinchStartDist = 0;
+    let pinchStartZoom = 100;
 
     const shouldCaptureAsInk = (e) => {
-      if (!isVisible()) return false;
-      // Hardware pen ALWAYS writes when Ink Layer is enabled (even without clicking mouse mode!)
-      if (e.pointerType === 'pen' && toolConfig.enabled) return true;
-      if (e.pointerType === 'mouse' && toolConfig.enabled && toolConfig.allowMouse) return true;
-      // Touch ('touch') NEVER writes ink -> passes straight through for scroll & pinch-zoom!
+      if (!isVisible() || !toolConfig.enabled) return false;
+      if (e.pointerType === 'pen') return true;
+      if (e.pointerType === 'mouse' && toolConfig.allowMouse) return true;
       return false;
     };
 
-    const onPointerDownCapture = (e) => {
-      if (!shouldCaptureAsInk(e)) return;
-      e.preventDefault();
-      e.stopPropagation();
-      activePointerId = e.pointerId;
-      const [lx, ly] = toLogical(e.clientX, e.clientY);
-
-      if (toolConfig.tool === 'eraser') {
-        erasedDuringDrag = false;
-        const list = getStrokes();
-        const filtered = list.filter((s) => !strokeHitsPoint(s, lx, ly));
-        if (filtered.length !== list.length) {
-          erasedDuringDrag = true;
-          setStrokes(filtered);
-          drawStrokesOnCanvas(canvas, filtered, isVisible());
-        }
-        return;
-      }
-
-      const pressure = e.pressure && e.pressure > 0 ? e.pressure : 0.5;
-      currentStroke = {
-        tool: toolConfig.tool,
-        color: toolConfig.color,
-        width: toolConfig.width * (0.8 + pressure * 0.4),
-        points: [[Math.round(lx * 10) / 10, Math.round(ly * 10) / 10]]
-      };
-      const next = getStrokes().concat([currentStroke]);
-      drawStrokesOnCanvas(canvas, next, isVisible());
-    };
-
-    const onPointerMove = (e) => {
-      if (activePointerId === null || e.pointerId !== activePointerId) return;
-      e.preventDefault();
-      const [lx, ly] = toLogical(e.clientX, e.clientY);
-
-      if (toolConfig.tool === 'eraser') {
-        const list = getStrokes();
-        const filtered = list.filter((s) => !strokeHitsPoint(s, lx, ly));
-        if (filtered.length !== list.length) {
-          erasedDuringDrag = true;
-          setStrokes(filtered);
-          drawStrokesOnCanvas(canvas, filtered, isVisible());
-        }
-        return;
-      }
-
-      if (currentStroke) {
+    const appendCoalescedPoints = (e) => {
+      const list = (typeof e.getCoalescedEvents === 'function' && e.getCoalescedEvents().length)
+        ? e.getCoalescedEvents()
+        : [e];
+      let added = false;
+      for (let i = 0; i < list.length; i++) {
+        const ev = list[i];
+        const [lx, ly] = toLogical(ev.clientX, ev.clientY);
+        const p = (ev.pressure && ev.pressure > 0) ? ev.pressure : 0.5;
         const pts = currentStroke.points;
         const prev = pts[pts.length - 1];
-        if (!prev || Math.hypot(lx - prev[0], ly - prev[1]) >= 1.5) {
-          pts.push([Math.round(lx * 10) / 10, Math.round(ly * 10) / 10]);
-          drawStrokesOnCanvas(canvas, getStrokes().concat([currentStroke]), isVisible());
+        if (!prev || Math.hypot(lx - prev[0], ly - prev[1]) >= 0.35) {
+          pts.push([round2(lx), round2(ly), round3(p)]);
+          added = true;
+        }
+      }
+      return added;
+    };
+
+    const onCanvasPointerDown = (e) => {
+      if (shouldCaptureAsInk(e)) {
+        e.preventDefault();
+        e.stopPropagation();
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+        activePenId = e.pointerId;
+        const [lx, ly] = toLogical(e.clientX, e.clientY);
+
+        if (toolConfig.tool === 'eraser') {
+          erasedDuringDrag = false;
+          const list = getStrokes();
+          const filtered = list.filter((s) => !strokeHitsPoint(s, lx, ly));
+          if (filtered.length !== list.length) {
+            erasedDuringDrag = true;
+            setStrokes(filtered);
+            drawStrokesOnCanvas(canvas, filtered, isVisible());
+          }
+          return;
+        }
+
+        const pressure = (e.pressure && e.pressure > 0) ? e.pressure : 0.5;
+        baseStrokesCache = getStrokes().slice();
+        currentStroke = {
+          tool: toolConfig.tool,
+          color: toolConfig.color,
+          width: toolConfig.width,
+          points: [[round2(lx), round2(ly), round3(pressure)]]
+        };
+        drawStrokesOnCanvas(canvas, baseStrokesCache.concat([currentStroke]), isVisible());
+        return;
+      }
+
+      // Touch ('touch') NEVER draws ink -> handle 1-finger smooth scroll & 2-finger pinch-zoom!
+      if (e.pointerType === 'touch') {
+        e.preventDefault();
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+        touchPoints.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (touchPoints.size === 1) {
+          lastPan = { x: e.clientX, y: e.clientY };
+          pinchStartDist = 0;
+        } else if (touchPoints.size === 2 && typeof getZoom === 'function' && typeof onSetZoom === 'function') {
+          const pts = Array.from(touchPoints.values());
+          pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          pinchStartZoom = getZoom();
+          lastPan = null;
+        }
+      }
+    };
+
+    const onCanvasPointerMove = (e) => {
+      if (activePenId !== null && e.pointerId === activePenId) {
+        e.preventDefault();
+        if (toolConfig.tool === 'eraser') {
+          const evs = (typeof e.getCoalescedEvents === 'function' && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];
+          let changed = false;
+          let list = getStrokes();
+          for (let i = 0; i < evs.length; i++) {
+            const [lx, ly] = toLogical(evs[i].clientX, evs[i].clientY);
+            const filtered = list.filter((s) => !strokeHitsPoint(s, lx, ly));
+            if (filtered.length !== list.length) {
+              list = filtered;
+              changed = true;
+            }
+          }
+          if (changed) {
+            erasedDuringDrag = true;
+            setStrokes(list);
+            drawStrokesOnCanvas(canvas, list, isVisible());
+          }
+          return;
+        }
+
+        if (currentStroke && appendCoalescedPoints(e)) {
+          drawStrokesOnCanvas(canvas, (baseStrokesCache || getStrokes()).concat([currentStroke]), isVisible());
+        }
+        return;
+      }
+
+      if (e.pointerType === 'touch' && touchPoints.has(e.pointerId)) {
+        e.preventDefault();
+        touchPoints.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (touchPoints.size === 1 && lastPan && scrollerEl) {
+          const dx = e.clientX - lastPan.x;
+          const dy = e.clientY - lastPan.y;
+          scrollerEl.scrollLeft -= dx;
+          scrollerEl.scrollTop -= dy;
+          lastPan = { x: e.clientX, y: e.clientY };
+        } else if (touchPoints.size === 2 && pinchStartDist > 24 && typeof onSetZoom === 'function') {
+          const pts = Array.from(touchPoints.values());
+          const curDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          const nextZ = Math.round((pinchStartZoom * (curDist / pinchStartDist)) / 5) * 5;
+          onSetZoom(Math.max(50, Math.min(200, nextZ)));
         }
       }
     };
 
     const finishPointer = (e) => {
-      if (activePointerId === null || (e && e.pointerId !== activePointerId)) return;
-      activePointerId = null;
+      if (e && touchPoints.has(e.pointerId)) {
+        touchPoints.delete(e.pointerId);
+        if (touchPoints.size === 1) {
+          const remaining = Array.from(touchPoints.values())[0];
+          lastPan = { x: remaining.x, y: remaining.y };
+          pinchStartDist = 0;
+        } else if (touchPoints.size === 0) {
+          lastPan = null;
+          pinchStartDist = 0;
+        }
+        try { if (e.currentTarget && e.currentTarget.releasePointerCapture) e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) {}
+      }
+
+      if (activePenId === null || (e && e.pointerId !== activePenId)) return;
+      try { if (e && e.currentTarget && e.currentTarget.releasePointerCapture) e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) {}
+      activePenId = null;
+
       if (currentStroke) {
-        const next = getStrokes().concat([currentStroke]);
+        const next = (baseStrokesCache || getStrokes()).concat([currentStroke]);
         currentStroke = null;
+        baseStrokesCache = null;
         setStrokes(next);
         drawStrokesOnCanvas(canvas, next, isVisible());
       } else if (erasedDuringDrag) {
@@ -208,12 +353,13 @@
       }
     };
 
-    hostEl.addEventListener('pointerdown', onPointerDownCapture, { capture: true });
-    window.addEventListener('pointermove', onPointerMove, { passive: false });
-    window.addEventListener('pointerup', finishPointer);
-    window.addEventListener('pointercancel', finishPointer);
+    canvas.addEventListener('pointerdown', onCanvasPointerDown, { passive: false });
+    canvas.addEventListener('pointermove', onCanvasPointerMove, { passive: false });
+    canvas.addEventListener('pointerup', finishPointer);
+    canvas.addEventListener('pointercancel', finishPointer);
+    canvas.addEventListener('lostpointercapture', finishPointer);
 
-    // 2-finger Touch Pinch-to-Zoom on scrollerEl (strictly pointerType === 'touch')
+    // Scroller fallback 2-finger pinch-zoom when Ink mode is OFF
     if (scrollerEl && typeof getZoom === 'function' && typeof onSetZoom === 'function' && !scrollerEl._pinchBound) {
       scrollerEl._pinchBound = true;
       const touches = new Map();
@@ -221,7 +367,7 @@
       let startZoom = 100;
 
       scrollerEl.addEventListener('pointerdown', (e) => {
-        if (e.pointerType !== 'touch') return;
+        if (e.pointerType !== 'touch' || toolConfig.enabled) return;
         touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (touches.size === 2) {
           const pts = Array.from(touches.values());
@@ -245,12 +391,17 @@
     }
 
     return {
-      redraw: () => drawStrokesOnCanvas(canvas, getStrokes(), isVisible()),
+      redraw: () => {
+        syncInteractivity();
+        drawStrokesOnCanvas(canvas, getStrokes(), isVisible());
+      },
       destroy: () => {
-        hostEl.removeEventListener('pointerdown', onPointerDownCapture, { capture: true });
-        window.removeEventListener('pointermove', onPointerMove);
-        window.removeEventListener('pointerup', finishPointer);
-        window.removeEventListener('pointercancel', finishPointer);
+        activeSurfaces.delete(syncInteractivity);
+        canvas.removeEventListener('pointerdown', onCanvasPointerDown);
+        canvas.removeEventListener('pointermove', onCanvasPointerMove);
+        canvas.removeEventListener('pointerup', finishPointer);
+        canvas.removeEventListener('pointercancel', finishPointer);
+        canvas.removeEventListener('lostpointercapture', finishPointer);
       }
     };
   }
@@ -259,7 +410,7 @@
     if (!toolConfig.enabled) return '';
     return `
       <div class="ink-floating-bar" data-ink-bar="${onPrefix}">
-        <span class="ink-badge">${window.icon('stylus', 14)} Bút cảm ứng (Pen)</span>
+        <span class="ink-badge">${window.icon('stylus', 14)} Bút Lenovo</span>
         <button type="button" class="rbtn-sm ${toolConfig.tool === 'pen' ? 'active' : ''}" data-ink-tool="pen">Bút mực</button>
         <button type="button" class="rbtn-sm ${toolConfig.tool === 'highlighter' ? 'active' : ''}" data-ink-tool="highlighter">Dạ quang</button>
         <button type="button" class="rbtn-sm ${toolConfig.tool === 'eraser' ? 'active' : ''}" data-ink-tool="eraser">Tẩy</button>
@@ -271,7 +422,7 @@
           ${[2, 3.5, 6, 10].map((w) => `<option value="${w}" ${toolConfig.width === w ? 'selected' : ''}>${w}px</option>`).join('')}
         </select>
         <span class="ink-sep"></span>
-        <label style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;cursor:pointer;" title="Bật khi bạn muốn dùng chuột thay cho bút S-Pen">
+        <label style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;cursor:pointer;" title="Bật khi bạn muốn vẽ bằng chuột thay cho Bút Lenovo">
           <input type="checkbox" data-ink-mouse ${toolConfig.allowMouse ? 'checked' : ''}> Chuột
         </label>
         <label style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;cursor:pointer;" title="Hiện hoặc ẩn lớp chú thích viết tay">
@@ -282,7 +433,7 @@
         </label>
         <button type="button" class="rbtn-sm" data-ink-undo ${strokeCount ? '' : 'disabled'}>Hoàn tác</button>
         <button type="button" class="rbtn-sm" data-ink-clear ${strokeCount ? '' : 'disabled'} style="color:var(--danger);">Xóa mực</button>
-        <button type="button" class="icon-act" style="width:24px;height:24px;" data-ink-close title="Đóng thanh bút">${window.icon('close', 13)}</button>
+        <button type="button" class="icon-act" style="width:24px;height:24px;" data-ink-close title="Đóng thanh Bút Lenovo">${window.icon('close', 13)}</button>
       </div>
     `;
   }
@@ -301,7 +452,7 @@
     const mChk = bar.querySelector('[data-ink-mouse]');
     if (mChk) mChk.onchange = () => { toolConfig.allowMouse = mChk.checked; };
     const vChk = bar.querySelector('[data-ink-vis]');
-    if (vChk) vChk.onchange = () => { setVisible(vChk.checked); onRefresh(); };
+    if (vChk) vChk.onchange = () => { setVisible(vChk.checked); refreshAllInteractivity(); onRefresh(); };
     const pChk = bar.querySelector('[data-ink-pdf]');
     if (pChk) pChk.onchange = () => { toolConfig.exportPdf = pChk.checked; };
     const uBtn = bar.querySelector('[data-ink-undo]');
@@ -309,7 +460,7 @@
     const cBtn = bar.querySelector('[data-ink-clear]');
     if (cBtn) cBtn.onclick = () => { setStrokes([]); onRefresh(); };
     const xBtn = bar.querySelector('[data-ink-close]');
-    if (xBtn) xBtn.onclick = () => { toolConfig.enabled = false; onRefresh(); };
+    if (xBtn) xBtn.onclick = () => { toolConfig.enabled = false; refreshAllInteractivity(); onRefresh(); };
   }
 
   window.OfficeInk = {
@@ -318,6 +469,7 @@
     drawStrokesOnCanvas,
     strokesToSvgOverlay,
     renderInkToolbarHtml,
-    bindInkToolbar
+    bindInkToolbar,
+    refreshAllInteractivity
   };
 })();
