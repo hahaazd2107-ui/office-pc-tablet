@@ -1,5 +1,5 @@
 /* ============================================================================
-   Gehihi Office PC v6.0 — Presentation Engine (100% Offline)
+   Gehihi Office PC v6.1 — Presentation Engine (100% Offline)
    49 Categorized Vector Shapes (with In-Shape Text, Gradients & Dash Strokes),
    22 Slide Transitions, 16 Object Animations, 8 SmartArt Diagrams,
    28-Font Offline Picker, Flip X/Y, Lenovo Pencil Ink & Gemini AI Outline
@@ -895,6 +895,8 @@
           <button class="rbtn-lg" data-p-act="toggleHide">${window.icon('eyeOff', 20)}<span>${sl.hidden ? 'Hiện Slide' : 'Ẩn Slide'}</span></button>
           <button class="rbtn-lg" data-p-act="versions">${window.icon('history', 20)}<span>Lịch sử<br>phiên bản</span></button>
           <button class="rbtn-lg" data-p-act="exportPdf">${window.icon('pdf', 20)}<span>Xuất PDF</span></button>
+          <button class="rbtn-lg" data-p-act="exportPptx">${window.icon('pptBadge', 20)}<span>Xuất .pptx</span></button>
+          <button class="rbtn-lg" data-p-act="exportMore">${window.icon('export', 20)}<span>Định dạng khác…</span></button>
           <button class="rbtn-lg" data-p-act="exportHtml">${window.icon('export', 20)}<span>Xuất HTML</span></button>
         </div><div class="ribbon-group-label">Quản lý &amp; Xuất</div></div>`;
     }
@@ -1788,6 +1790,8 @@
       case 'inkToggle': if (Ink()) { Ink().toolConfig.enabled = !Ink().toolConfig.enabled; A().render(); } break;
       case 'versions': A().openVersionHistory(file.id); break;
       case 'exportPdf': A().printDocById(file.id); break;
+      case 'exportPptx': window.OfficeExport.exportAs(file, 'pptx'); break;
+      case 'exportMore': window.OfficeExport.openExportDialog(file); break;
       case 'exportHtml': A().exportDocNative(file.id, 'html'); break;
     }
   }
@@ -1968,6 +1972,8 @@
       { label: 'Mở Chế độ Diễn giả (Presenter View)', group: 'Trình chiếu', icon: 'presenter', shortcut: 'Alt+F5', act: go('presenter') },
       { label: 'Sắp xếp Slide (lưới)', group: 'Slides', icon: 'sorter', act: go('toggleSorter') },
       { label: 'Lịch sử phiên bản', group: 'Tệp', icon: 'history', act: go('versions') },
+      { label: 'Xuất PowerPoint (.pptx)', group: 'Tệp', icon: 'pptBadge', keywords: 'export pptx powerpoint xuat', act: () => window.OfficeExport.exportAs(file, 'pptx') },
+      { label: 'Xuất sang định dạng khác (PNG, MD, TXT, HTML)', group: 'Tệp', icon: 'export', act: () => window.OfficeExport.openExportDialog(file) },
       { label: 'Xuất PDF', group: 'Tệp', icon: 'pdf', act: go('exportPdf') }
     ];
   }

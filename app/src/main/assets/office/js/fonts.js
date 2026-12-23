@@ -1,5 +1,5 @@
 /* ============================================================================
-   Gehihi Office PC v6.0 — Offline 28-Font Registry & Visual Font Picker
+   Gehihi Office PC v6.1 — Offline 28-Font Registry & Visual Font Picker
    Backed by bundled Vietnamese + Latin .woff2 subsets in vendor/fonts/
    ============================================================================ */
 (function () {

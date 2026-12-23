@@ -2109,6 +2109,8 @@
           <button class="rbtn-lg ${st.viewMode === 'read' ? 'active' : ''}" data-w-view="read">${window.icon('readMode', 19)}<span>Đọc sách</span></button>
         </div><div class="ribbon-group-label">Bố cục xem</div></div>
         <div class="ribbon-group"><div class="ribbon-group-content">
+          <button class="rbtn-lg" data-w-act="exportDocx">${window.icon('wordBadge', 19)}<span>Xuất<br>.docx</span></button>
+          <button class="rbtn-lg" data-w-act="exportMore">${window.icon('export', 19)}<span>Định dạng<br>khác…</span></button>
           <button class="rbtn-lg" data-w-act="exportDoc">${window.icon('export', 19)}<span>Xuất<br>(.doc)</span></button>
           <button class="rbtn-lg" data-w-act="exportPdf">${window.icon('pdf', 19)}<span>Xuất PDF</span></button>
         </div><div class="ribbon-group-label">Xuất tệp</div></div>`;
@@ -3079,6 +3081,8 @@
         });
         break;
       }
+      case 'exportDocx': window.OfficeExport.exportAs(file, 'docx'); break;
+      case 'exportMore': window.OfficeExport.openExportDialog(file); break;
       case 'exportDoc': A().exportDocNative(file.id, 'doc'); break;
       case 'exportPdf': A().printDocById(file.id); break;
     }
@@ -3197,6 +3201,8 @@
       { label: 'Bật / Tắt Thanh điều hướng (Outline)', group: 'Docs', icon: 'outline', shortcut: 'Ctrl+Shift+O', keywords: 'outline muc luc', act: () => runAction('toggleOutline', file, mountEl) },
       { label: 'Chèn bảng biểu mới', group: 'Docs', icon: 'table', keywords: 'table bang', act: () => runAction('insertTable', file, mountEl) },
       { label: 'Tìm kiếm & Thay thế văn bản', group: 'Docs', icon: 'replace', shortcut: 'Ctrl+F', keywords: 'find replace tim', act: () => runAction('toggleFind', file, mountEl) },
+      { label: 'Xuất Word (.docx)', group: 'Xuất tệp', icon: 'wordBadge', keywords: 'export docx word xuat', act: () => window.OfficeExport.exportAs(file, 'docx') },
+      { label: 'Xuất sang định dạng khác (ODT, RTF, MD, HTML, TXT)', group: 'Xuất tệp', icon: 'export', keywords: 'export odt rtf md markdown', act: () => window.OfficeExport.openExportDialog(file) },
       { label: 'Xuất tệp Microsoft Word (.doc)', group: 'Xuất tệp', icon: 'wordBadge', keywords: 'export doc word', act: () => runAction('exportDoc', file, mountEl) }
     ];
   }

@@ -507,15 +507,17 @@ class NativeBridge(
 
     @JavascriptInterface
     fun exportFileToDevice(fileName: String, mimeType: String, content: String, isBase64: Boolean) {
-        val bytes = try {
-            if (isBase64) Base64.decode(content, Base64.DEFAULT) else content.toByteArray(Charsets.UTF_8)
-        } catch (_: Exception) {
-            showToast("Không thể chuẩn bị dữ liệu tệp")
-            return
-        }
-        activity.runOnUiThread {
-            activity.launchExportDocument(fileName, mimeType, bytes)
-        }
+        Thread {
+            val bytes = try {
+                if (isBase64) Base64.decode(content, Base64.DEFAULT) else content.toByteArray(Charsets.UTF_8)
+            } catch (_: Exception) {
+                showToast("Không thể chuẩn bị dữ liệu tệp")
+                return@Thread
+            }
+            activity.runOnUiThread {
+                activity.launchExportDocument(fileName, mimeType, bytes)
+            }
+        }.start()
     }
 
     @JavascriptInterface
@@ -558,6 +560,39 @@ class NativeBridge(
                 Toast.makeText(activity, "Không thể chia sẻ tệp: ${e.message}", Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    @JavascriptInterface
+    fun shareBase64File(fileName: String, mimeType: String, base64Content: String) {
+        Thread {
+            try {
+                val safeName = fileName.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "document.docx" }
+                val bytes = Base64.decode(base64Content, Base64.DEFAULT)
+                val sharedDir = File(activity.cacheDir, "shared").apply { if (!exists()) mkdirs() }
+                val outFile = File(sharedDir, safeName)
+                outFile.writeBytes(bytes)
+                activity.runOnUiThread {
+                    try {
+                        val uri = FileProvider.getUriForFile(
+                            activity,
+                            "com.pcoffice.android.fileprovider",
+                            outFile
+                        )
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = mimeType.ifBlank { "application/octet-stream" }
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            putExtra(Intent.EXTRA_SUBJECT, safeName)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        activity.startActivity(Intent.createChooser(shareIntent, "Chia sẻ $safeName"))
+                    } catch (e: Exception) {
+                        Toast.makeText(activity, "Không thể chia sẻ tệp: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            } catch (e: Exception) {
+                showToast("Không thể chuẩn bị tệp chia sẻ: ${e.message}")
+            }
+        }.start()
     }
 
     private fun resolveSafeBlob(blobName: String): File? {

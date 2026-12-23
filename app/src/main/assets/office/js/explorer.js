@@ -245,10 +245,10 @@
     const heroHtml = isHome && !q ? `
       <div class="hub-hero">
         <div style="z-index:1;display:flex;align-items:center;gap:16px;">
-          <img src="img/gehihi-logo.png" class="hub-hero-avatar" alt="Gehihi Office PC v6.0">
+          <img src="img/gehihi-logo.png" class="hub-hero-avatar" alt="Gehihi Office PC v6.1">
           <div>
-            <h2>${greetingText()} Sẵn sàng làm việc cùng Gehihi Office PC v6.0</h2>
-            <p>28+ phông chữ Việt offline, bộ công cụ Docs chuẩn WPS/Word (WordArt, Drop Cap, giãn dòng, thụt treo), Slides 46+ hình khối &amp; 22 hiệu ứng chuyển cảnh, PDF Viewer &amp; Bút Lenovo.</p>
+            <h2>${greetingText()} Sẵn sàng làm việc cùng Gehihi Office PC v6.1</h2>
+            <p>28+ phông chữ Việt offline, Docs chuẩn WPS/Word, Slides 49 hình khối &amp; 22 chuyển cảnh, xuất chuẩn .docx, .pptx, PDF, ODT, RTF, Markdown &amp; ảnh Slide PNG, PDF Viewer &amp; Bút Lenovo.</p>
           </div>
         </div>
         <div class="hub-hero-stats">
@@ -420,7 +420,8 @@
             { label: 'In / Xuất PDF kèm chú thích', icon: 'pdf', action: () => A().printDocById(file.id) }
           ]
         : [
-            { label: file.type === 'word' ? 'Xuất Word (.doc)' : 'Xuất trình chiếu (.html)', icon: 'export', action: () => A().exportDocNative(file.id, file.type === 'word' ? 'doc' : 'html') },
+            { label: file.type === 'word' ? 'Xuất Word chuẩn (.docx)' : 'Xuất PowerPoint chuẩn (.pptx)', icon: file.type === 'word' ? 'wordBadge' : 'pptBadge', action: () => window.OfficeExport.exportAs(file, file.type === 'word' ? 'docx' : 'pptx') },
+            { label: 'Xuất sang định dạng khác…', icon: 'export', action: () => window.OfficeExport.openExportDialog(file) },
             { label: 'In / Xuất PDF', icon: 'pdf', action: () => A().printDocById(file.id) }
           ]),
       { label: 'Chia sẻ qua ứng dụng khác', icon: 'share', action: () => A().shareDocById(file.id) },

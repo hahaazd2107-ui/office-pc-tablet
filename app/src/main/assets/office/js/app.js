@@ -460,6 +460,14 @@
     ];
 
     if (f) {
+      if (f.type !== 'pdf') {
+        cmds.unshift({
+          label: `Xuất "${f.title}" (.docx / .pptx / định dạng khác…)`,
+          group: 'Xuất tệp', icon: 'export', shortcut: 'Ctrl+Shift+E',
+          keywords: 'export docx pptx odt rtf md png xuat tep',
+          act: () => window.OfficeExport.openExportDialog(f)
+        });
+      }
       cmds.unshift(
         { label: `In / Xuất PDF "${f.title}"`, group: 'Xuất tệp', icon: 'pdf', shortcut: 'Ctrl+P', keywords: 'print pdf in xuat', act: () => printDocById(f.id) },
         { label: `Lịch sử phiên bản & Tua lại mốc sửa (${(f.versions || []).length})`, group: 'An toàn', icon: 'history', keywords: 'version history lich su tua lai', act: () => openVersionHistory(f.id) },
@@ -492,7 +500,7 @@
     const isSplit = !!(ws.splitView && ws.splitView.enabled && leftFile());
 
     bar.innerHTML = `
-      <div class="app-brand" id="tb-brand" title="Gehihi Office PC v6.0 — 13-inch Tablet Workstation">
+      <div class="app-brand" id="tb-brand" title="Gehihi Office PC v6.1 — 13-inch Tablet Workstation">
         ${window.icon('hub', 22)}<span>Gehihi Office PC</span>
       </div>
       <div class="qat">
@@ -500,6 +508,7 @@
         <button class="qat-btn" id="qat-undo" title="Hoàn tác (Ctrl+Z)" ${file ? '' : 'disabled'}>${window.icon('undo', 16)}</button>
         <button class="qat-btn" id="qat-redo" title="Làm lại (Ctrl+Y)" ${file ? '' : 'disabled'}>${window.icon('redo', 16)}</button>
         <button class="qat-btn" id="qat-pdf" title="Xuất PDF / In (Ctrl+P)" ${file ? '' : 'disabled'}>${window.icon('pdf', 16)}</button>
+        <button class="qat-btn" id="qat-export" title="Xuất tệp (.docx / .pptx / định dạng khác) — Ctrl+Shift+E" ${file ? '' : 'disabled'}>${window.icon('export', 16)}</button>
       </div>
       <div class="doc-tabs">
         <div class="doc-tab hub-tab ${ws.activeTab === 'hub' ? 'active' : ''}" data-tab="hub">${window.icon('folderLine', 14)}<span>Quản lý tệp</span></div>
@@ -545,6 +554,11 @@
       editorFor(file).redo(file, activeMountEl());
     };
     bar.querySelector('#qat-pdf').onclick = () => { if (file) printDocById(file.id); };
+    bar.querySelector('#qat-export').onclick = () => {
+      if (!file) return;
+      if (file.type === 'pdf') exportDocNative(file.id, 'pdf');
+      else window.OfficeExport.openExportDialog(file);
+    };
     bar.querySelector('#tb-cmd-btn').onclick = () => window.OfficeCommandPalette.toggle(buildCommandPaletteList);
     bar.querySelector('#tb-split-btn').onclick = () => toggleSplitView();
     const inkBtn = bar.querySelector('#tb-ink-btn');
@@ -597,7 +611,7 @@
       const cnt = ws.files.filter((f) => !f.isTrashed).length;
       const fld = ws.folders.filter((f) => !f.isTrashed).length;
       sb.innerHTML = `
-        <div class="status-left"><span>Gehihi Office PC v6.0 Workstation</span><span>•</span><span>${fld} thư mục, ${cnt} tệp</span></div>
+        <div class="status-left"><span>Gehihi Office PC v6.1 Workstation</span><span>•</span><span>${fld} thư mục, ${cnt} tệp</span></div>
         <div class="status-right">
           <button class="status-btn" id="sb-ai-quick">${window.icon('ai', 12)} ${S().escHtml(aiLabel)}</button>
           <button class="status-btn" id="sb-theme-quick">${window.icon('theme', 12)} Giao diện</button>
@@ -965,20 +979,18 @@
         <div class="bs-card" style="font-size:13px;line-height:1.9;">
           <div><strong>Ngày tạo:</strong> ${S().formatDate(file.createdAt)}</div>
           <div><strong>Sửa gần nhất:</strong> ${S().formatDate(file.updatedAt)}</div>
-          <div><strong>Phiên bản:</strong> Gehihi Office PC v6.0.0 — 13-inch Tablet &amp; Bút Lenovo (28+ phông Việt, 49 hình khối, 22 chuyển cảnh, WPS/Word, PDF, KaTeX &amp; Gemini AI)</div>
+          <div><strong>Phiên bản:</strong> Gehihi Office PC v6.1.0 — 13-inch Tablet &amp; Bút Lenovo (28+ phông Việt, 49 hình khối, 22 chuyển cảnh, WPS/Word, PDF, KaTeX &amp; Gemini AI)</div>
         </div>`;
     } else if (backstageTab === 'export' && file) {
+      const shareExt = file.type === 'word' ? '.docx' : file.type === 'ppt' ? '.pptx' : '.pdf';
+      const cardsHtml = file.type === 'pdf'
+        ? `<button class="quick-card" id="bs-exp-pdf">${window.icon('pdf', 32)}<div class="quick-card-text"><strong>Xuất PDF / In</strong><span>Hỗ trợ gộp cả chú thích Bút Lenovo</span></div></button>
+           <button class="quick-card" id="bs-exp-orig-pdf">${window.icon('pdfBadge', 32)}<div class="quick-card-text"><strong>Lưu tệp PDF gốc</strong><span>Xuất nguyên bản .pdf ra máy tính bảng</span></div></button>`
+        : (window.OfficeExport.FORMATS[file.type] || []).map((f) => `<button class="quick-card" data-bs-exp-fmt="${f[0]}">${window.icon(f[3], 32)}<div class="quick-card-text"><strong>${f[1]}</strong><span>${f[2]}</span></div></button>`).join('');
       bodyHtml = `<h2 class="bs-heading">Xuất tệp &amp; Chia sẻ</h2>
         <div class="bs-export-grid">
-          <button class="quick-card" id="bs-exp-pdf">${window.icon('pdf', 32)}<div class="quick-card-text"><strong>Xuất PDF / In</strong><span>Hỗ trợ gộp cả chú thích Bút Lenovo</span></div></button>
-          ${file.type === 'word'
-            ? `<button class="quick-card" id="bs-exp-doc">${window.icon('wordBadge', 32)}<div class="quick-card-text"><strong>Tệp Word (.doc)</strong><span>Mở được trên Microsoft Word PC</span></div></button>
-               <button class="quick-card" id="bs-exp-html">${window.icon('webMode', 32)}<div class="quick-card-text"><strong>Trang web (.html)</strong><span>Giữ nguyên bảng, ảnh, LaTeX</span></div></button>
-               <button class="quick-card" id="bs-exp-txt">${window.icon('pageMode', 32)}<div class="quick-card-text"><strong>Văn bản thuần (.txt)</strong><span>Chỉ lấy chữ</span></div></button>`
-            : file.type === 'pdf'
-              ? `<button class="quick-card" id="bs-exp-orig-pdf">${window.icon('pdfBadge', 32)}<div class="quick-card-text"><strong>Lưu tệp PDF gốc</strong><span>Xuất nguyên bản .pdf ra máy tính bảng</span></div></button>`
-              : `<button class="quick-card" id="bs-exp-html">${window.icon('pptBadge', 32)}<div class="quick-card-text"><strong>Trình chiếu Web (.html)</strong><span>Chạy trên mọi trình duyệt PC</span></div></button>`}
-          <button class="quick-card" id="bs-exp-share">${window.icon('share', 32)}<div class="quick-card-text"><strong>Chia sẻ ngay</strong><span>Gửi qua Zalo, Gmail, Drive...</span></div></button>
+          ${cardsHtml}
+          <button class="quick-card" id="bs-exp-share">${window.icon('share', 32)}<div class="quick-card-text"><strong>Chia sẻ ngay (${shareExt})</strong><span>Gửi qua Zalo, Gmail, Drive...</span></div></button>
         </div>`;
     } else if (backstageTab === 'theme') {
       bodyHtml = `<h2 class="bs-heading">Giao diện &amp; Trợ lý AI</h2>
@@ -1046,9 +1058,9 @@
       bind('#bs-ver', () => { closeBackstage(); openVersionHistory(file.id); });
       bind('#bs-exp-pdf', () => { closeBackstage(); printDocById(file.id); });
       bind('#bs-exp-orig-pdf', () => exportDocNative(file.id, 'pdf'));
-      bind('#bs-exp-doc', () => exportDocNative(file.id, 'doc'));
-      bind('#bs-exp-html', () => exportDocNative(file.id, 'html'));
-      bind('#bs-exp-txt', () => exportDocNative(file.id, 'txt'));
+      ov.querySelectorAll('[data-bs-exp-fmt]').forEach((btn) => {
+        btn.onclick = () => { closeBackstage(); window.OfficeExport.exportAs(file, btn.dataset.bsExpFmt); };
+      });
       bind('#bs-exp-share', () => shareDocById(file.id));
     }
   }
@@ -1337,14 +1349,15 @@
   }
   function shareDocById(id) {
     const f = ws.files.find((x) => x.id === id); if (!f) return;
-    if (f.type === 'word') S().shareFile(safeName(f.title) + '.doc', 'application/msword', S().buildWordDocFile(f));
-    else if (f.type === 'pdf') {
+    if (f.type === 'word' || f.type === 'ppt') {
+      window.OfficeExport.shareAs(f);
+    } else if (f.type === 'pdf') {
       if (S().hasNative() && f.pdfData && f.pdfData.blobName && window.NativeOffice.shareBlobFile) {
         window.NativeOffice.shareBlobFile(f.pdfData.blobName, safeName(f.title) + '.pdf', 'application/pdf');
       } else {
         toast('Chia sẻ hệ thống hoạt động trên ứng dụng Android APK.');
       }
-    } else S().shareFile(safeName(f.title) + '.html', 'text/html', S().buildPptHtmlFile(f, (sl) => window.OfficePPT.renderSlideInner(sl, false)));
+    }
   }
   function exportWorkspaceBackup() {
     S().exportFile('GehihiOfficePC-Backup-' + new Date().toISOString().slice(0, 10) + '.pcoffice', 'application/json', JSON.stringify({ ...ws, exportedAt: Date.now() }, null, 2));
@@ -1461,6 +1474,14 @@
     const mod = e.ctrlKey || e.metaKey;
     const k = (e.key || '').toLowerCase();
 
+    if (mod && e.shiftKey && k === 'e') {
+      const f = activeFile();
+      if (f && f.type !== 'pdf') {
+        e.preventDefault();
+        window.OfficeExport.openExportDialog(f);
+        return;
+      }
+    }
     if (mod && k === 'k') {
       e.preventDefault();
       window.OfficeCommandPalette.toggle(buildCommandPaletteList);

@@ -466,6 +466,23 @@
           return lum < 110;
         })();
 
+        const REV_PRST = {
+          rect: 'rect', roundRect: 'roundRect', snip2SameRect: 'snipRect', ellipse: 'circle',
+          triangle: 'triangle', rtTriangle: 'rightTriangle', diamond: 'diamond',
+          parallelogram: 'parallelogram', trapezoid: 'trapezoid', pentagon: 'pentagon',
+          hexagon: 'hexagon', octagon: 'octagon', donut: 'donut', frame: 'frame', plus: 'cross',
+          heart: 'heart', lightningBolt: 'lightning', moon: 'moonShape', cloud: 'cloud',
+          teardrop: 'drop', rightArrow: 'arrow', leftArrow: 'arrowLeft', upArrow: 'arrowUp',
+          downArrow: 'arrowDown', leftRightArrow: 'arrowLR', upDownArrow: 'arrowUD',
+          chevron: 'chevron', notchedRightArrow: 'notchedArrow', bentArrow: 'bentArrow',
+          flowChartProcess: 'flowProcess', flowChartDecision: 'flowDecision',
+          flowChartInputOutput: 'flowData', flowChartTerminator: 'flowTerminator',
+          flowChartDocument: 'flowDocument', flowChartMagneticDisk: 'flowDatabase',
+          flowChartManualInput: 'flowManual', star4: 'star4', star5: 'star', star6: 'star6',
+          star12: 'burst12', ribbon2: 'ribbonBanner', wedgeRectCallout: 'callout',
+          wedgeEllipseCallout: 'calloutOval', cloudCallout: 'calloutCloud'
+        };
+
         const elements = [];
         const spTree = firstByLocal(sDoc, 'spTree');
         if (spTree) {
@@ -476,6 +493,8 @@
               const txBody = firstByLocal(node, 'txBody');
               const ph = firstByLocal(node, 'ph');
               const phType = ph ? (ph.getAttribute('type') || 'body').toLowerCase() : '';
+              const cNvSpPr = firstByLocal(node, 'cNvSpPr');
+              const isTxBox = !!(cNvSpPr && cNvSpPr.getAttribute('txBox') === '1');
               const xfrm = firstByLocal(node, 'xfrm');
               const off = firstByLocal(xfrm, 'off');
               const ext = firstByLocal(xfrm, 'ext');
@@ -488,21 +507,33 @@
               if (phType === 'subtitle' && !off) { y = 300; h = 80; }
               x = Math.max(0, Math.min(targetW - 40, x));
               y = Math.max(0, Math.min(targetH - 30, y));
-              w = Math.max(60, Math.min(targetW - x, w));
-              h = Math.max(36, Math.min(targetH - y, h));
+              w = Math.max(40, Math.min(targetW - x, w));
+              h = Math.max(24, Math.min(targetH - y, h));
 
               const spPr = firstByLocal(node, 'spPr');
+              const prstGeom = spPr ? firstByLocal(spPr, 'prstGeom') : null;
+              const prstAttr = prstGeom ? (prstGeom.getAttribute('prst') || '') : '';
+              const mappedShape = REV_PRST[prstAttr] || '';
               const solidFill = spPr ? firstByLocal(spPr, 'solidFill') : null;
               const shapeFill = solidFill ? parseSrgbColor(solidFill, 'transparent') : 'transparent';
+              const lnNode = spPr ? firstByLocal(spPr, 'ln') : null;
+              const lnNoFill = lnNode ? firstByLocal(lnNode, 'noFill') : null;
+              const lnSolid = lnNode && !lnNoFill ? firstByLocal(lnNode, 'solidFill') : null;
+              const stroke = lnSolid ? parseSrgbColor(lnSolid, 'transparent') : 'transparent';
+              const strokeWidth = lnNode && lnSolid ? Math.max(1, Math.round((Number(lnNode.getAttribute('w')) || 12700) / 9525)) : 0;
+
+              let fullText = '';
+              let fSize = phType.includes('title') ? (phType === 'ctrtitle' ? 38 : 30) : (phType === 'subtitle' ? 21 : 19);
+              let isBold = phType.includes('title');
+              let isItalic = false;
+              let isUnderline = false;
+              let fontFamily = '';
+              let color = isDarkBg ? '#F8FAFC' : '#1E293B';
+              let align = phType === 'ctrtitle' || phType === 'subtitle' ? 'center' : 'left';
 
               if (txBody) {
                 const paras = allByLocal(txBody, 'p');
                 const lines = [];
-                let fSize = phType.includes('title') ? (phType === 'ctrtitle' ? 38 : 30) : (phType === 'subtitle' ? 21 : 19);
-                let isBold = phType.includes('title');
-                let color = isDarkBg ? '#F8FAFC' : '#1E293B';
-                let align = phType === 'ctrtitle' || phType === 'subtitle' ? 'center' : 'left';
-
                 for (const pNode of paras) {
                   const pPr = firstByLocal(pNode, 'pPr');
                   if (pPr) {
@@ -520,6 +551,10 @@
                         const szAttr = Number(rPr.getAttribute('sz'));
                         if (szAttr > 0) fSize = Math.max(10, Math.min(64, Math.round(szAttr / 100)));
                         if (rPr.getAttribute('b') === '1') isBold = true;
+                        if (rPr.getAttribute('i') === '1') isItalic = true;
+                        if (rPr.getAttribute('u') && rPr.getAttribute('u') !== 'none') isUnderline = true;
+                        const latin = firstByLocal(rPr, 'latin');
+                        if (latin && latin.getAttribute('typeface')) fontFamily = latin.getAttribute('typeface');
                         color = parseSrgbColor(rPr, color);
                       }
                       allByLocal(rNode, 't').forEach((tNode) => { pText += tNode.textContent || ''; });
@@ -529,23 +564,70 @@
                   }
                   if (pText.trim()) lines.push(pText.trim());
                 }
+                fullText = lines.join('\n').trim();
+              }
 
-                const fullText = lines.join('\n').trim();
-                if (fullText) {
+              if (!isTxBox && !ph && mappedShape && (mappedShape !== 'rect' || shapeFill !== 'transparent' || stroke !== 'transparent')) {
+                const shapeEl = {
+                  type: 'shape',
+                  shape: mappedShape,
+                  x, y, w, h,
+                  fill: shapeFill,
+                  stroke,
+                  strokeWidth,
+                  text: fullText,
+                  fontSize: fSize,
+                  bold: isBold,
+                  italic: isItalic,
+                  underline: isUnderline,
+                  color,
+                  align: align || 'center'
+                };
+                if (fontFamily) shapeEl.fontFamily = fontFamily;
+                elements.push(S().makeEl(shapeEl));
+              } else if (fullText) {
+                const txtEl = {
+                  type: 'text',
+                  x, y, w, h,
+                  fill: shapeFill,
+                  stroke,
+                  strokeWidth,
+                  text: fullText,
+                  fontSize: fSize,
+                  bold: isBold,
+                  italic: isItalic,
+                  underline: isUnderline,
+                  color,
+                  align
+                };
+                if (fontFamily) txtEl.fontFamily = fontFamily;
+                elements.push(S().makeEl(txtEl));
+                textIdx++;
+              } else if (shapeFill !== 'transparent' || stroke !== 'transparent') {
+                elements.push(S().makeEl({
+                  type: 'shape', shape: mappedShape || 'rect', x, y, w, h, fill: shapeFill, stroke, strokeWidth
+                }));
+              }
+            } else if (node.localName === 'graphicFrame') {
+              const tbl = firstByLocal(node, 'tbl');
+              if (tbl) {
+                const xfrm = firstByLocal(node, 'xfrm');
+                const off = firstByLocal(xfrm, 'off');
+                const ext = firstByLocal(xfrm, 'ext');
+                const x = off ? Math.round((Number(off.getAttribute('x')) || 0) * sx) : 80;
+                const y = off ? Math.round((Number(off.getAttribute('y')) || 0) * sy) : 160;
+                const w = ext ? Math.max(120, Math.round((Number(ext.getAttribute('cx')) || 0) * sx)) : 600;
+                const h = ext ? Math.max(60, Math.round((Number(ext.getAttribute('cy')) || 0) * sy)) : 200;
+                const rows = allByLocal(tbl, 'tr').map((tr) =>
+                  allByLocal(tr, 'tc').map((tc) =>
+                    allByLocal(tc, 't').map((tNode) => tNode.textContent || '').join('').trim()
+                  )
+                ).filter((r) => r.length > 0);
+                if (rows.length) {
                   elements.push(S().makeEl({
-                    type: 'text',
+                    type: 'table',
                     x, y, w, h,
-                    fill: shapeFill,
-                    text: fullText,
-                    fontSize: fSize,
-                    bold: isBold,
-                    color,
-                    align
-                  }));
-                  textIdx++;
-                } else if (shapeFill !== 'transparent') {
-                  elements.push(S().makeEl({
-                    type: 'shape', shape: 'rect', x, y, w, h, fill: shapeFill
+                    table: { rows, headerBg: '#185ABD', headerColor: '#FFFFFF' }
                   }));
                 }
               }
