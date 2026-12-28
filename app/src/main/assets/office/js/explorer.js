@@ -244,15 +244,15 @@
     const activeAll = ws.files.filter((f) => !f.isTrashed);
     const heroHtml = isHome && !q ? `
       <div class="hub-hero">
-        <div style="z-index:1;display:flex;align-items:center;gap:16px;">
-          <img src="img/gehihi-logo.png" class="hub-hero-avatar" alt="Gehihi Office PC v6.1">
+        <div class="hub-hero-brand">
+          <img src="img/gehihi-logo.png" class="hub-hero-avatar" alt="Gehihi Office PC v7.0">
           <div>
-            <h2>${greetingText()} Sẵn sàng làm việc cùng Gehihi Office PC v6.1</h2>
-            <p>28+ phông chữ Việt offline, Docs chuẩn WPS/Word, Slides 49 hình khối &amp; 22 chuyển cảnh, xuất chuẩn .docx, .pptx, PDF, ODT, RTF, Markdown &amp; ảnh Slide PNG, PDF Viewer &amp; Bút Lenovo.</p>
+            <h2>${greetingText()}</h2>
+            <p>Gehihi Office PC v7.0 — Soạn thảo Docs, trình chiếu Slides &amp; xem PDF chuẩn máy tính.</p>
           </div>
         </div>
         <div class="hub-hero-stats">
-          <div class="hero-stat"><strong>${activeAll.length}</strong><span>Tất cả tệp</span></div>
+          <div class="hero-stat"><strong>${activeAll.length}</strong><span>Tất cả</span></div>
           <div class="hero-stat"><strong>${activeAll.filter((f) => f.type === 'word').length}</strong><span>Docs</span></div>
           <div class="hero-stat"><strong>${activeAll.filter((f) => f.type === 'ppt').length}</strong><span>Slides</span></div>
           <div class="hero-stat"><strong>${activeAll.filter((f) => f.type === 'pdf').length}</strong><span>PDF</span></div>
@@ -261,10 +261,10 @@
 
     const quickHtml = isHome && !q ? `
       <div class="quick-new-strip">
-        <button class="quick-card" data-use-tpl="w-blank">${window.icon('wordBadge', 34)}<div class="quick-card-text"><strong>Gehihi Docs mới</strong><span>Khổ A4 chuẩn PC</span></div></button>
-        <button class="quick-card" data-use-tpl="w-cong-van">${window.icon('wordBadge', 34)}<div class="quick-card-text"><strong>Công văn NĐ 30</strong><span>Chuẩn hành chính VN</span></div></button>
-        <button class="quick-card" data-use-tpl="p-blank">${window.icon('pptBadge', 34)}<div class="quick-card-text"><strong>Gehihi Slides mới</strong><span>Tỉ lệ 16:9</span></div></button>
-        <button class="quick-card" data-hub-quick-url="1">${window.icon('cloudLink', 30)}<div class="quick-card-text"><strong>Mở liên kết</strong><span>Google Docs / Drive</span></div></button>
+        <button class="quick-card" data-use-tpl="w-blank">${window.icon('wordBadge', 32)}<div class="quick-card-text"><strong>Tài liệu mới</strong><span>Khổ A4 chuẩn PC</span></div></button>
+        <button class="quick-card" data-use-tpl="w-cong-van">${window.icon('wordBadge', 32)}<div class="quick-card-text"><strong>Công văn NĐ 30</strong><span>Mẫu hành chính VN</span></div></button>
+        <button class="quick-card" data-use-tpl="p-blank">${window.icon('pptBadge', 32)}<div class="quick-card-text"><strong>Trình chiếu mới</strong><span>Slide tỉ lệ 16:9</span></div></button>
+        <button class="quick-card" data-hub-quick-url="1">${window.icon('cloudLink', 28)}<div class="quick-card-text"><strong>Mở từ liên kết</strong><span>Google Docs / Drive</span></div></button>
       </div>` : '';
 
     const titles = {

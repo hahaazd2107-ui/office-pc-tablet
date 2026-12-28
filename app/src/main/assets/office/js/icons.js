@@ -1,7 +1,7 @@
 /* Crisp offline Fluent 2 inline SVG icon library (v3.0) */
 (function () {
   const S = {
-    hub: '<img src="img/gehihi-logo.png" width="{s}" height="{s}" class="gehihi-brand-avatar" style="width:{s}px;height:{s}px;border-radius:24%;object-fit:cover;flex-shrink:0;box-shadow:0 2px 6px rgba(6,9,19,0.35);" alt="Gehihi">',
+    hub: '<img src="img/gehihi-logo.png" width="{s}" height="{s}" class="gehihi-brand-avatar" style="width:{s}px;height:{s}px;border-radius:22%;object-fit:contain;flex-shrink:0;" alt="Gehihi">',
     wordBadge: '<svg viewBox="0 0 28 28" width="{s}" height="{s}"><rect x="7" y="3" width="18" height="22" rx="3" fill="#2B7CD3"/><rect x="10" y="8" width="12" height="2" rx="1" fill="#BFDBFE"/><rect x="10" y="13" width="12" height="2" rx="1" fill="#BFDBFE"/><rect x="10" y="18" width="9" height="2" rx="1" fill="#BFDBFE"/><rect x="2" y="6" width="14" height="16" rx="3" fill="#185ABD"/><path d="M5.2 10h1.7l1.2 5.4L9.5 10h1.6l1.3 5.4L13.7 10h1.6l-2 8h-1.6l-1.4-5.2L9 18H7.3l-2.1-8z" fill="#FFF"/></svg>',
     pptBadge: '<svg viewBox="0 0 28 28" width="{s}" height="{s}"><circle cx="16.5" cy="14" r="9.5" fill="#D24726"/><path d="M16.5 4.5A9.5 9.5 0 0 1 26 14h-9.5V4.5z" fill="#F29E74"/><rect x="2" y="6" width="14" height="16" rx="3" fill="#C43E1C"/><path d="M6.2 10h3.3c1.8 0 2.9 1 2.9 2.6s-1.1 2.7-3 2.7H7.9V18H6.2v-8zm1.7 1.4v2.5h1.5c.8 0 1.3-.4 1.3-1.25s-.5-1.25-1.3-1.25H7.9z" fill="#FFF"/></svg>',
     pdfBadge: '<svg viewBox="0 0 28 28" width="{s}" height="{s}"><rect x="7" y="3" width="18" height="22" rx="3" fill="#EF4444"/><path d="M12 9h8M12 14h8M12 19h5" stroke="#FECACA" stroke-width="2" stroke-linecap="round"/><rect x="2" y="6" width="14" height="16" rx="3" fill="#B91C1C"/><text x="3.7" y="16.4" font-size="5.6" font-weight="800" fill="#FFF" font-family="Arial,sans-serif">PDF</text></svg>',
@@ -129,7 +129,12 @@
     wordArt: '<text x="3" y="18" font-size="15" font-weight="900" fill="none" stroke="currentColor" stroke-width="1.4" font-family="Georgia">A</text><path d="M18 4l1 3 3 1-3 1-1 3-1-3-3-1 3-1 1-3z" fill="currentColor"/>',
     paraBorder: '<rect x="3" y="4" width="18" height="16" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.5 1.5"/><path d="M7 9h10M7 13h10M7 17h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
     fontIcon: '<text x="3" y="18" font-size="15" font-weight="700" fill="currentColor" font-family="Georgia">T</text><path d="M15 10h6M18 10v8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
-    calloutIcon: '<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-4 3v-3H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 8v4M12 14.5h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'
+    calloutIcon: '<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-4 3v-3H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 8v4M12 14.5h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+    /* New v7.0 PC Keyboard, Clipboard & Zoom Icons */
+    keyboard: '<rect x="2.5" y="5.5" width="19" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 9.5h1.5M9.5 9.5h1.5M13 9.5h1.5M16.5 9.5H18M6 12.5h1.5M9.5 12.5h1.5M13 12.5h1.5M16.5 12.5H18M8 15.5h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+    clipboardHist: '<rect x="5" y="4.5" width="14" height="16.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 4.5V3h6v1.5M8.5 10h7M8.5 13.5h5M8.5 17h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="17.5" cy="17.5" r="3.5" fill="var(--bg-surface, #FFF)" stroke="currentColor" stroke-width="1.4"/><path d="M17.5 15.8v1.8l1.2.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>',
+    fitPage: '<path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4M9 9h6v6H9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    pastePlain: '<rect x="5" y="5" width="14" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 5V3.5h6V5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 10.5h7M12 10.5v6.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>'
   };
 
   window.icon = function (name, size = 18) {

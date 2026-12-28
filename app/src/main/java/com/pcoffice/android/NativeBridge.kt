@@ -1,10 +1,15 @@
 package com.pcoffice.android
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Uri
 import android.print.PrintAttributes
 import android.print.PrintManager
 import android.speech.tts.TextToSpeech
@@ -14,6 +19,7 @@ import android.webkit.WebView
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
@@ -21,8 +27,12 @@ import java.net.URL
 import java.net.UnknownHostException
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 class NativeBridge(
     private val activity: MainActivity,
@@ -681,6 +691,108 @@ class NativeBridge(
                 showToast("Không thể chuẩn bị tệp chia sẻ: ${e.message}")
             }
         }.start()
+    }
+
+    @JavascriptInterface
+    fun writeClipboardHtml(plain: String, html: String): Boolean {
+        return try {
+            val latch = CountDownLatch(1)
+            var ok = false
+            activity.runOnUiThread {
+                try {
+                    val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    if (cm != null) {
+                        val clip = if (html.isNotBlank()) {
+                            ClipData.newHtmlText("Gehihi Office", plain, html)
+                        } else {
+                            ClipData.newPlainText("Gehihi Office", plain)
+                        }
+                        cm.setPrimaryClip(clip)
+                        ok = true
+                    }
+                } catch (_: Exception) {
+                } finally {
+                    latch.countDown()
+                }
+            }
+            latch.await(1500, TimeUnit.MILLISECONDS)
+            ok
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    @JavascriptInterface
+    fun readClipboardJson(): String {
+        val result = JSONObject()
+        try {
+            val latch = CountDownLatch(1)
+            var clipUri: Uri? = null
+            activity.runOnUiThread {
+                try {
+                    val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    val clip = cm?.primaryClip
+                    if (clip != null && clip.itemCount > 0) {
+                        val item = clip.getItemAt(0)
+                        val html = item.htmlText
+                        if (!html.isNullOrBlank()) result.put("html", html)
+                        val txt = item.coerceToText(activity)?.toString() ?: ""
+                        if (txt.isNotEmpty()) result.put("text", txt)
+                        clipUri = item.uri
+                    }
+                } catch (_: Exception) {
+                } finally {
+                    latch.countDown()
+                }
+            }
+            latch.await(1500, TimeUnit.MILLISECONDS)
+
+            // If clipboard carries an image content:// URI, decode & compress on this background JS bridge thread
+            val uri = clipUri
+            if (uri != null) {
+                val mime = try { activity.contentResolver.getType(uri) ?: "" } catch (_: Exception) { "" }
+                if (mime.startsWith("image/")) {
+                    activity.contentResolver.openInputStream(uri)?.use { stream ->
+                        val bmp = BitmapFactory.decodeStream(stream)
+                        if (bmp != null) {
+                            val maxDim = 1600
+                            val longest = max(bmp.width, bmp.height)
+                            val scaled = if (longest > maxDim) {
+                                val ratio = maxDim.toFloat() / longest.toFloat()
+                                Bitmap.createScaledBitmap(
+                                    bmp,
+                                    max(1, (bmp.width * ratio).roundToInt()),
+                                    max(1, (bmp.height * ratio).roundToInt()),
+                                    true
+                                )
+                            } else bmp
+                            val out = ByteArrayOutputStream()
+                            scaled.compress(Bitmap.CompressFormat.PNG, 92, out)
+                            val b64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+                            result.put("imageDataUri", "data:image/png;base64,$b64")
+                            if (scaled !== bmp) scaled.recycle()
+                            bmp.recycle()
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return result.toString()
+    }
+
+    @JavascriptInterface
+    fun openExternalUrl(url: String) {
+        activity.runOnUiThread {
+            try {
+                val clean = url.trim()
+                if (clean.startsWith("http://") || clean.startsWith("https://") || clean.startsWith("mailto:")) {
+                    activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(clean)))
+                }
+            } catch (e: Exception) {
+                Toast.makeText(activity, "Không thể mở liên kết: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     @JavascriptInterface

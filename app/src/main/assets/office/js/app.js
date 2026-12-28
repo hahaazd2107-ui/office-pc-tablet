@@ -104,18 +104,18 @@
 
   function updateThemeAccent(file) {
     document.body.classList.remove('mode-hub', 'mode-word', 'mode-ppt', 'mode-pdf', 'ui-light', 'ui-dark', 'ui-colorful', 'ui-sepia');
-    const uiTheme = ws.uiTheme || 'colorful';
+    const uiTheme = ws.uiTheme || 'light';
     document.body.classList.add('ui-' + uiTheme);
 
-    let statusHex = '#0F6CBD';
+    let statusHex = '#193A6E';
     if (!file) document.body.classList.add('mode-hub');
     else if (file.type === 'word') { document.body.classList.add('mode-word'); statusHex = '#185ABD'; }
-    else if (file.type === 'pdf') { document.body.classList.add('mode-pdf'); statusHex = '#B91C1C'; }
-    else { document.body.classList.add('mode-ppt'); statusHex = '#C43E1C'; }
+    else if (file.type === 'pdf') { document.body.classList.add('mode-pdf'); statusHex = '#991B1B'; }
+    else { document.body.classList.add('mode-ppt'); statusHex = '#B73818'; }
 
     if (uiTheme === 'dark') statusHex = '#14171D';
-    else if (uiTheme === 'light') statusHex = '#D9E4F2';
-    else if (uiTheme === 'sepia') statusHex = '#5C432B';
+    else if (uiTheme === 'light') statusHex = '#EAECEF';
+    else if (uiTheme === 'sepia') statusHex = '#5A422A';
 
     if (S().hasNative() && window.NativeOffice.setStatusBarColor) {
       window.NativeOffice.setStatusBarColor(statusHex);
@@ -454,7 +454,9 @@
       { label: 'Tạo Gehihi Docs mới (khổ A4 chuẩn PC)', group: 'Tệp', icon: 'wordBadge', shortcut: 'Ctrl+N', keywords: 'new word docs tao moi', act: () => createFromTemplate('w-blank', null) },
       { label: 'Tạo Gehihi Slides mới (tỉ lệ 16:9)', group: 'Tệp', icon: 'pptBadge', keywords: 'new slide ppt tao moi', act: () => createFromTemplate('p-blank', null) },
       { label: 'Về trang Quản lý tệp (Gehihi Hub)', group: 'Tệp', icon: 'folderLine', shortcut: 'Ctrl+O', keywords: 'hub explorer tep', act: () => { ws.activeTab = 'hub'; render(); } },
-      { label: 'Đổi chủ đề giao diện (Dark Mode / Sáng Mica / Sepia)', group: 'Giao diện', icon: 'moon', keywords: 'dark mode theme sang toi', act: () => promptThemePicker() },
+      { label: 'Mở Lịch sử bộ nhớ tạm (Clipboard History)', group: 'Tiện ích PC', icon: 'clipboardHist', shortcut: 'Ctrl+Shift+H', keywords: 'clipboard copy paste lich su bo nho tam', act: () => openClipboardHistory() },
+      { label: 'Xem bảng phím tắt PC (Chuột & Bàn phím)', group: 'Tiện ích PC', icon: 'keyboard', shortcut: 'Ctrl+/', keywords: 'shortcuts phim tat ban phim chuot help', act: () => openShortcutsModal() },
+      { label: 'Đổi chủ đề giao diện (Sáng Mica / Tối / Cổ điển / Sepia)', group: 'Giao diện', icon: 'moon', keywords: 'dark mode theme sang toi', act: () => promptThemePicker() },
       { label: 'Bật / Tắt Chế độ Toàn màn hình (Focus UI)', group: 'Giao diện', icon: 'focus', keywords: 'focus fullscreen tap trung', act: () => toggleFocusMode() },
       { label: 'Sao lưu toàn bộ dữ liệu (.pcoffice)', group: 'An toàn', icon: 'export', keywords: 'backup sao luu', act: () => exportWorkspaceBackup() }
     ];
@@ -469,6 +471,7 @@
         });
       }
       cmds.unshift(
+        { label: `Thu phóng vừa chiều rộng màn hình (Fit Width)`, group: 'Thu phóng', icon: 'fitPage', shortcut: 'Ctrl+Shift+0', keywords: 'zoom fit width vua ngang', act: () => fitActiveEditor('width') },
         { label: `In / Xuất PDF "${f.title}"`, group: 'Xuất tệp', icon: 'pdf', shortcut: 'Ctrl+P', keywords: 'print pdf in xuat', act: () => printDocById(f.id) },
         { label: `Lịch sử phiên bản & Tua lại mốc sửa (${(f.versions || []).length})`, group: 'An toàn', icon: 'history', keywords: 'version history lich su tua lai', act: () => openVersionHistory(f.id) },
         { label: 'Đóng tab tài liệu hiện tại', group: 'Workspace', icon: 'close', shortcut: 'Ctrl+W', keywords: 'close dong tab', act: () => closeTab(f.id) }
@@ -493,15 +496,194 @@
   }
 
   /* ==================== TITLEBAR & STATUSBAR ==================== */
+  let zoomHudTimer = null;
+  let zoomPopoverEl = null;
+  let zoomPopoverOutside = null;
+
+  function showZoomHud(val) {
+    let hud = document.getElementById('zoom-hud-pill');
+    if (!hud) {
+      hud = document.createElement('div');
+      hud.id = 'zoom-hud-pill';
+      hud.className = 'zoom-hud-pill';
+      document.body.appendChild(hud);
+    }
+    hud.textContent = Math.round(val) + '%';
+    hud.classList.add('show');
+    clearTimeout(zoomHudTimer);
+    zoomHudTimer = setTimeout(() => { if (hud) hud.classList.remove('show'); }, 800);
+  }
+
+  function closeZoomPopover() {
+    if (zoomPopoverEl) { zoomPopoverEl.remove(); zoomPopoverEl = null; }
+    if (zoomPopoverOutside) {
+      document.removeEventListener('pointerdown', zoomPopoverOutside, true);
+      zoomPopoverOutside = null;
+    }
+  }
+
+  function applyZoom(val, file, mountEl, opts = {}) {
+    const f = file || activeFile();
+    if (!f) return;
+    const m = mountEl || activeMountEl();
+    const ed = editorFor(f);
+    const nv = Math.max(25, Math.min(300, Math.round(val)));
+    ed.setZoom(nv, f, m, opts);
+    const zr = document.getElementById('sb-zoom-reset');
+    const zs = document.getElementById('sb-zoom-slider');
+    if (zr) zr.textContent = nv + '% ▾';
+    if (zs) zs.value = String(nv);
+    if (opts.showHud) showZoomHud(nv);
+  }
+
+  function fitActiveEditor(mode = 'width', file, mountEl) {
+    const f = file || activeFile();
+    if (!f) return;
+    const m = mountEl || activeMountEl();
+    const ed = editorFor(f);
+    if (mode === 'page' && typeof ed.fitPage === 'function') {
+      ed.fitPage(f, m);
+    } else if (typeof ed.fitWidth === 'function') {
+      ed.fitWidth(f, m);
+    } else {
+      ed.setZoom(100, f, m);
+    }
+    setTimeout(() => {
+      const z = ed.getZoom(f);
+      const zr = document.getElementById('sb-zoom-reset');
+      const zs = document.getElementById('sb-zoom-slider');
+      if (zr) zr.textContent = z + '% ▾';
+      if (zs) zs.value = String(z);
+      showZoomHud(z);
+    }, 20);
+  }
+
+  function openZoomPickerPopover(file) {
+    if (zoomPopoverEl) { closeZoomPopover(); return; }
+    const ed = editorFor(file);
+    const cur = ed.getZoom(file);
+    const presets = [50, 75, 100, 125, 150, 200, 250, 300];
+    const pop = document.createElement('div');
+    pop.className = 'zoom-picker-pop';
+    pop.id = 'zoom-picker-pop';
+    pop.innerHTML = `
+      <div class="zoom-picker-title">Mức thu phóng (25% – 300%)</div>
+      <div class="zoom-preset-grid">
+        ${presets.map((p) => `<button type="button" class="zoom-preset-btn ${cur === p ? 'active' : ''}" data-zp="${p}">${p}%</button>`).join('')}
+      </div>
+      <div class="zoom-fit-row">
+        <button type="button" class="btn btn-sm" data-zfit="width">Vừa chiều rộng</button>
+        <button type="button" class="btn btn-sm" data-zfit="page">Vừa một trang</button>
+      </div>
+      <div class="zoom-custom-row">
+        <input type="number" id="zp-custom-inp" min="25" max="300" step="5" value="${cur}" placeholder="25-300">
+        <button type="button" class="btn btn-sm btn-primary" id="zp-apply">Áp dụng</button>
+      </div>
+      <div style="font-size:10.5px;color:var(--text-muted);line-height:1.4;">Mẹo: Giữ <b>Ctrl + lăn chuột</b> hoặc <b>Ctrl + / − / 0</b> để thu phóng nhanh.</div>
+    `;
+    document.body.appendChild(pop);
+    zoomPopoverEl = pop;
+
+    pop.querySelectorAll('[data-zp]').forEach((b) => {
+      b.onclick = () => { applyZoom(Number(b.dataset.zp), file, activeMountEl(), { showHud: true }); closeZoomPopover(); };
+    });
+    pop.querySelectorAll('[data-zfit]').forEach((b) => {
+      b.onclick = () => { fitActiveEditor(b.dataset.zfit, file, activeMountEl()); closeZoomPopover(); };
+    });
+    const applyCustom = () => {
+      const v = parseInt(pop.querySelector('#zp-custom-inp').value, 10);
+      if (Number.isFinite(v)) applyZoom(v, file, activeMountEl(), { showHud: true });
+      closeZoomPopover();
+    };
+    pop.querySelector('#zp-apply').onclick = applyCustom;
+    pop.querySelector('#zp-custom-inp').onkeydown = (e) => { if (e.key === 'Enter') applyCustom(); };
+
+    zoomPopoverOutside = (e) => {
+      if (zoomPopoverEl && !zoomPopoverEl.contains(e.target) && !e.target.closest('#sb-zoom-reset')) closeZoomPopover();
+    };
+    setTimeout(() => { if (zoomPopoverOutside) document.addEventListener('pointerdown', zoomPopoverOutside, true); }, 50);
+  }
+
+  function openClipboardHistory() {
+    if (!window.OfficeClipboard) return;
+    const f = activeFile();
+    window.OfficeClipboard.toggleHistoryDrawer({
+      activeType: f ? f.type : 'hub',
+      onPasteEntry: (entry, mode) => {
+        const cur = activeFile();
+        const curMount = activeMountEl();
+        if (!cur) { toast('Hãy mở một tài liệu Docs hoặc Slides để dán.'); return; }
+        if (cur.type === 'word' && window.OfficeWord && window.OfficeWord.pasteClipboardEntry) {
+          window.OfficeWord.pasteClipboardEntry(entry, mode, cur, curMount);
+        } else if (cur.type === 'ppt' && window.OfficePPT && window.OfficePPT.pasteClipboardEntry) {
+          window.OfficePPT.pasteClipboardEntry(entry, cur, curMount);
+        } else {
+          toast('Chế độ xem hiện tại không hỗ trợ dán.');
+        }
+      }
+    });
+  }
+
+  function openShortcutsModal() {
+    const row = (label, keys) => `<div class="kbd-row"><span>${label}</span><span class="kbd-keys">${keys.map((k) => `<span class="kbd-key">${k}</span>`).join('')}</span></div>`;
+    showModal({
+      title: 'Phím tắt Bàn phím & Chuột PC (Gehihi Office PC v7.0)',
+      wide: true,
+      hideConfirm: true,
+      cancelText: 'Đóng',
+      body: `<div class="kbd-grid">
+        <div class="kbd-section">
+          <h4>Thu phóng &amp; Di chuyển (Zoom &amp; Pan)</h4>
+          ${row('Thu phóng mượt theo con trỏ', ['Ctrl', 'Cuộn chuột'])}
+          ${row('Phóng to / Thu nhỏ (+10%)', ['Ctrl', '+ / −'])}
+          ${row('Về mặc định 100%', ['Ctrl', '0'])}
+          ${row('Vừa chiều rộng màn hình', ['Ctrl', 'Shift', '0'])}
+          ${row('Kéo di chuyển trang (Pan)', ['Chuột giữa', 'Space + Kéo'])}
+          ${row('Chia đôi màn hình / Đổi tab', ['Ctrl+\\', 'Ctrl+Tab'])}
+        </div>
+        <div class="kbd-section">
+          <h4>Sao chép &amp; Dán nâng cao (Clipboard)</h4>
+          ${row('Cắt / Sao chép / Dán giữ định dạng', ['Ctrl', 'X / C / V'])}
+          ${row('Dán chỉ lấy chữ thuần (Plain Text)', ['Ctrl', 'Shift', 'V'])}
+          ${row('Lịch sử bộ nhớ tạm (20 mục + Ghim)', ['Ctrl', 'Shift', 'H'])}
+          ${row('Sao chép / Dán định dạng (Format Painter)', ['Ctrl', 'Alt', 'C / V'])}
+          ${row('Dán ảnh trực tiếp từ Clipboard', ['Ctrl', 'V'])}
+        </div>
+        <div class="kbd-section">
+          <h4>Soạn thảo Gehihi Docs (Chuẩn Word)</h4>
+          ${row('Đậm / Nghiêng / Gạch chân / Gạch ngang', ['Ctrl', 'B / I / U / Shift+X'])}
+          ${row('Căn Trái / Giữa / Phải / Đều 2 bên', ['Ctrl', 'L / E / R / J'])}
+          ${row('Tăng / Giảm cỡ chữ', ['Ctrl', '] / ['])}
+          ${row('Giãn dòng 1.0 / 1.5 / 2.0', ['Ctrl', '1 / 5 / 2'])}
+          ${row('Đổi chữ HOA / Đầu Từ / thường', ['Shift', 'F3'])}
+          ${row('Di chuyển đoạn văn lên / xuống', ['Alt', 'Shift', '↑ / ↓'])}
+          ${row('Xóa định dạng / Ngắt trang', ['Ctrl+Space', 'Ctrl+Enter'])}
+          ${row('Tìm &amp; Thay thế trực tiếp', ['Ctrl', 'F / H'])}
+          ${row('Mở liên kết / Chọn đoạn ở lề trái', ['Ctrl+Click', 'Click lề trái'])}
+        </div>
+        <div class="kbd-section">
+          <h4>Trình chiếu Gehihi Slides (Chuẩn PowerPoint)</h4>
+          ${row('Chọn nhiều đối tượng', ['Shift+Click', 'Kéo khung'])}
+          ${row('Nhân bản nhanh khi kéo', ['Alt', 'Kéo chuột'])}
+          ${row('Giữ tỉ lệ khi kéo góc', ['Shift', 'Kéo góc'])}
+          ${row('Nhân bản / Thêm slide mới', ['Ctrl', 'D / M'])}
+          ${row('Dịch chuyển chính xác 1px / 10px', ['↑↓←→', 'Shift+↑↓←→'])}
+          ${row('Chuyển đối tượng / Vào sửa chữ', ['Tab', 'Enter'])}
+          ${row('Chuyển slide trước / sau', ['PgUp', 'PgDn'])}
+          ${row('Xuất tệp đa định dạng / Lệnh nhanh', ['Ctrl+Shift+E', 'Ctrl+K'])}
+        </div>
+      </div>`
+    });
+  }
+
   function renderTitlebar(file) {
     const bar = document.getElementById('titlebar');
     const openTabFiles = ws.openTabs.map((id) => ws.files.find((f) => f.id === id && !f.isTrashed)).filter(Boolean);
-    const aiReady = G().isConfigured();
     const isSplit = !!(ws.splitView && ws.splitView.enabled && leftFile());
 
     bar.innerHTML = `
-      <div class="app-brand" id="tb-brand" title="Gehihi Office PC v6.1 — 13-inch Tablet Workstation">
-        ${window.icon('hub', 22)}<span>Gehihi Office PC</span>
+      <div class="app-brand" id="tb-brand" title="Gehihi Office PC v7.0 — 13-inch Tablet Workstation">
+        ${window.icon('hub', 22)}<span>Gehihi Office</span>
       </div>
       <div class="qat">
         <button class="qat-btn" id="qat-save" title="Lưu ngay (Ctrl+S)">${window.icon('save', 16)}</button>
@@ -515,7 +697,7 @@
         ${openTabFiles.map((f) => {
           const isActive = ws.activeTab === f.id || (isSplit && ws.splitView.rightTabId === f.id);
           return `
-          <div class="doc-tab ${isActive ? 'active' : ''}" data-tab="${f.id}" title="${S().escHtml(f.title)} (Chuột phải để chia đôi màn hình)">
+          <div class="doc-tab ${isActive ? 'active' : ''}" data-tab="${f.id}" title="${S().escHtml(f.title)} (Chuột phải để chia đôi • Chuột giữa để đóng)">
             ${window.icon(S().fileBadgeIcon(f.type), 15)}
             <span class="doc-tab-title">${S().escHtml(f.title)}</span>
             <button class="doc-tab-close" data-close-tab="${f.id}">${window.icon('close', 11)}</button>
@@ -523,16 +705,15 @@
         }).join('')}
       </div>
       <div class="titlebar-right">
-        ${!file ? `<button class="qat-btn" id="tb-sync-btn" title="Đồng bộ nhanh danh sách tệp" style="width:auto;padding:0 9px;gap:5px;background:rgba(128,128,128,0.16);border-radius:99px;font-size:11.5px;">${window.icon('sync', 13)}<span>Đồng bộ</span></button>` : ''}
-        <button class="qat-btn" id="tb-cmd-btn" title="Command Palette (Ctrl+K)" style="width:auto;padding:0 10px;gap:6px;background:rgba(128,128,128,0.16);border-radius:99px;font-size:11.5px;">
-          ${window.icon('search', 13)}<span>Lệnh nhanh</span><kbd style="font-size:10px;opacity:.8;">Ctrl+K</kbd>
+        ${!file ? `<button class="qat-btn tb-pill-btn" id="tb-sync-btn" title="Đồng bộ nhanh danh sách tệp">${window.icon('sync', 13)}<span>Đồng bộ</span></button>` : ''}
+        <button class="qat-btn tb-pill-btn" id="tb-cmd-btn" title="Tìm nhanh lệnh & tính năng (Ctrl+K)">
+          ${window.icon('search', 13)}<span>Tìm lệnh</span><kbd>Ctrl+K</kbd>
         </button>
-        <button class="qat-btn" id="tb-split-btn" title="Chia đôi màn hình Split View (Ctrl+\\)" style="${isSplit ? 'background:rgba(255,255,255,0.26);' : ''}">${window.icon('split', 17)}</button>
-        ${file ? `<button class="qat-btn" id="tb-ink-btn" title="Lớp chú thích Bút Lenovo (Alt+I)" style="${Ink().toolConfig.enabled ? 'background:rgba(255,255,255,0.26);' : ''}">${window.icon('stylus', 16)}</button>` : ''}
-        <button class="qat-btn" id="tb-ai-btn" title="Cài đặt Gemini API (Ctrl+,)" style="width:auto;padding:0 9px;gap:4px;background:rgba(128,128,128,0.16);border-radius:99px;font-size:11.5px;">
-          ${window.icon('ai', 14)}<span>AI</span><span style="width:6px;height:6px;border-radius:50%;background:${aiReady ? '#22C55E' : '#F59E0B'};"></span>
-        </button>
-        <button class="qat-btn" id="tb-theme-btn" title="Đổi giao diện">${window.icon(ws.uiTheme === 'dark' ? 'moon' : 'theme', 17)}</button>
+        ${file && file.type !== 'pdf' ? `<button class="qat-btn" id="tb-clip-btn" title="Lịch sử bộ nhớ tạm (Ctrl+Shift+H)">${window.icon('clipboardHist', 16)}</button>` : ''}
+        <button class="qat-btn" id="tb-split-btn" title="Chia đôi màn hình Split View (Ctrl+\\)" style="${isSplit ? 'background:rgba(128,128,128,0.24);' : ''}">${window.icon('split', 16)}</button>
+        ${file ? `<button class="qat-btn" id="tb-ink-btn" title="Lớp chú thích Bút Lenovo (Alt+I)" style="${Ink().toolConfig.enabled ? 'background:rgba(128,128,128,0.24);' : ''}">${window.icon('stylus', 15)}</button>` : ''}
+        <button class="qat-btn" id="tb-ai-btn" title="Cài đặt Gemini API (Ctrl+,)">${window.icon('ai', 15)}</button>
+        <button class="qat-btn" id="tb-theme-btn" title="Đổi giao diện">${window.icon(ws.uiTheme === 'dark' ? 'moon' : 'theme', 16)}</button>
         <div class="autosave-pill"><span class="autosave-dot"></span><span id="autosave-text">Đã lưu</span></div>
       </div>`;
 
@@ -560,6 +741,8 @@
       else window.OfficeExport.openExportDialog(file);
     };
     bar.querySelector('#tb-cmd-btn').onclick = () => window.OfficeCommandPalette.toggle(buildCommandPaletteList);
+    const tbClip = bar.querySelector('#tb-clip-btn');
+    if (tbClip) tbClip.onclick = openClipboardHistory;
     bar.querySelector('#tb-split-btn').onclick = () => toggleSplitView();
     const inkBtn = bar.querySelector('#tb-ink-btn');
     if (inkBtn) inkBtn.onclick = toggleInkLayer;
@@ -604,19 +787,17 @@
 
   function renderStatusbar(file) {
     const sb = document.getElementById('statusbar');
-    const aiCfg = G().getConfig();
-    const aiLabel = aiCfg.apiKey ? `Gemini: ${aiCfg.model}` : 'Gemini: Chưa cài Key';
 
     if (!file) {
       const cnt = ws.files.filter((f) => !f.isTrashed).length;
       const fld = ws.folders.filter((f) => !f.isTrashed).length;
       sb.innerHTML = `
-        <div class="status-left"><span>Gehihi Office PC v6.1 Workstation</span><span>•</span><span>${fld} thư mục, ${cnt} tệp</span></div>
+        <div class="status-left"><span>Gehihi Office PC v7.0</span><span>•</span><span>${fld} thư mục, ${cnt} tệp</span></div>
         <div class="status-right">
-          <button class="status-btn" id="sb-ai-quick">${window.icon('ai', 12)} ${S().escHtml(aiLabel)}</button>
+          <button class="status-btn" id="sb-kbd-help" title="Bảng phím tắt PC (Ctrl+/)">${window.icon('keyboard', 13)} Phím tắt</button>
           <button class="status-btn" id="sb-theme-quick">${window.icon('theme', 12)} Giao diện</button>
         </div>`;
-      sb.querySelector('#sb-ai-quick').onclick = openAiSettingsModal;
+      sb.querySelector('#sb-kbd-help').onclick = openShortcutsModal;
       sb.querySelector('#sb-theme-quick').onclick = promptThemePicker;
       return;
     }
@@ -627,7 +808,7 @@
     let modes = '';
     if (file.type === 'word') {
       modes = `<button class="status-btn ${Ink().toolConfig.enabled ? 'active' : ''}" id="sb-m-ink" title="Bút Lenovo (Alt+I)">${window.icon('stylus', 13)} Bút Lenovo</button>
-         <button class="status-btn ${window.OfficeWord.isTypewriter(file) ? 'active' : ''}" id="sb-m-tw" title="Focus / Typewriter Mode (Ctrl+Shift+F)">${window.icon('typewriter', 13)} Typewriter</button>
+         <button class="status-btn ${window.OfficeWord.isTypewriter(file) ? 'active' : ''}" id="sb-m-tw" title="Focus / Typewriter Mode (Ctrl+Shift+F)">${window.icon('typewriter', 13)} Tập trung</button>
          <button class="status-btn" id="sb-m-split" title="Split View (Ctrl+\\)">${window.icon('split', 13)} Chia đôi</button>`;
     } else if (file.type === 'pdf') {
       modes = `<button class="status-btn ${Ink().toolConfig.enabled ? 'active' : ''}" id="sb-m-ink" title="Bút Lenovo (Alt+I)">${window.icon('stylus', 13)} Bút Lenovo</button>
@@ -640,33 +821,30 @@
 
     sb.innerHTML = `
       <div class="status-left">
-        <span id="status-stats-left"></span>
-        <span>•</span>
-        <button class="status-btn" id="sb-ai-quick">${window.icon('ai', 12)} ${S().escHtml(aiLabel)}</button>
+        <button type="button" class="status-stats-btn" id="status-stats-left" title="${file.type === 'word' ? 'Bấm để xem thống kê chi tiết văn bản' : 'Thông tin tài liệu'}"></button>
       </div>
       <div class="status-right">
         ${modes}
-        <button class="status-btn" id="sb-zoom-minus">−</button>
-        <input type="range" class="zoom-slider" id="sb-zoom-slider" min="50" max="200" step="5" value="${z}">
-        <button class="status-btn" id="sb-zoom-plus">+</button>
-        <button class="status-btn" id="sb-zoom-reset">${z}%</button>
+        <button class="status-btn" id="sb-kbd-help" title="Bảng phím tắt PC (Ctrl+/)">${window.icon('keyboard', 13)}</button>
+        <button class="status-btn" id="sb-zoom-fit" title="Thu phóng vừa chiều rộng (Ctrl+Shift+0)">${window.icon('fitPage', 13)}</button>
+        <button class="status-btn" id="sb-zoom-minus" title="Thu nhỏ (Ctrl+−)">−</button>
+        <input type="range" class="zoom-slider" id="sb-zoom-slider" min="25" max="300" step="5" value="${z}">
+        <button class="status-btn" id="sb-zoom-plus" title="Phóng to (Ctrl++)">+</button>
+        <button class="status-btn" id="sb-zoom-reset" title="Chọn mức thu phóng / Ctrl+0 về 100%" style="min-width:52px;font-variant-numeric:tabular-nums;">${z}% ▾</button>
       </div>`;
 
     ed.updateStatsBar(file);
 
-    sb.querySelector('#sb-ai-quick').onclick = openAiSettingsModal;
-    const setZ = (val) => {
-      const nv = Math.max(50, Math.min(200, val));
-      ed.setZoom(nv, file, activeMountEl());
-      const zr = sb.querySelector('#sb-zoom-reset');
-      const zs = sb.querySelector('#sb-zoom-slider');
-      if (zr) zr.textContent = nv + '%';
-      if (zs) zs.value = String(nv);
-    };
-    sb.querySelector('#sb-zoom-minus').onclick = () => setZ(ed.getZoom(file) - 10);
-    sb.querySelector('#sb-zoom-plus').onclick = () => setZ(ed.getZoom(file) + 10);
-    sb.querySelector('#sb-zoom-reset').onclick = () => setZ(100);
-    sb.querySelector('#sb-zoom-slider').oninput = (e) => setZ(Number(e.target.value));
+    const statsBtn = sb.querySelector('#status-stats-left');
+    if (statsBtn && file.type === 'word' && window.OfficeWord && window.OfficeWord.openWordCountModal) {
+      statsBtn.onclick = () => window.OfficeWord.openWordCountModal(file, activeMountEl());
+    }
+    sb.querySelector('#sb-kbd-help').onclick = openShortcutsModal;
+    sb.querySelector('#sb-zoom-fit').onclick = () => fitActiveEditor('width', file, activeMountEl());
+    sb.querySelector('#sb-zoom-minus').onclick = () => applyZoom(ed.getZoom(file) - 10, file, activeMountEl(), { showHud: true });
+    sb.querySelector('#sb-zoom-plus').onclick = () => applyZoom(ed.getZoom(file) + 10, file, activeMountEl(), { showHud: true });
+    sb.querySelector('#sb-zoom-reset').onclick = () => openZoomPickerPopover(file);
+    sb.querySelector('#sb-zoom-slider').oninput = (e) => applyZoom(Number(e.target.value), file, activeMountEl(), { showHud: true });
 
     const spBtn = sb.querySelector('#sb-m-split');
     if (spBtn) spBtn.onclick = () => toggleSplitView();
@@ -696,6 +874,8 @@
   }
 
   function render() {
+    if (window.OfficeWord && window.OfficeWord.cleanupOverlays) window.OfficeWord.cleanupOverlays();
+    if (window.OfficeClipboard) window.OfficeClipboard.hidePasteOptionsPill();
     const lf = leftFile();
     const rf = rightFile();
     const focused = activeFile();
@@ -979,7 +1159,7 @@
         <div class="bs-card" style="font-size:13px;line-height:1.9;">
           <div><strong>Ngày tạo:</strong> ${S().formatDate(file.createdAt)}</div>
           <div><strong>Sửa gần nhất:</strong> ${S().formatDate(file.updatedAt)}</div>
-          <div><strong>Phiên bản:</strong> Gehihi Office PC v6.1.0 — 13-inch Tablet &amp; Bút Lenovo (28+ phông Việt, 49 hình khối, 22 chuyển cảnh, WPS/Word, PDF, KaTeX &amp; Gemini AI)</div>
+          <div><strong>Phiên bản:</strong> Gehihi Office PC v7.0.0 — 13-inch Tablet Workstation (Bàn phím &amp; Chuột chuẩn PC, Clipboard toàn diện, Zoom 25%–300%, xuất DOCX/PPTX/PDF &amp; Bút Lenovo)</div>
         </div>`;
     } else if (backstageTab === 'export' && file) {
       const shareExt = file.type === 'word' ? '.docx' : file.type === 'ppt' ? '.pptx' : '.pdf';
@@ -1469,10 +1649,93 @@
     }, 10);
   }
 
-  /* ==================== GLOBAL PC KEYBOARD SHORTCUTS ==================== */
+  /* ==================== GLOBAL PC KEYBOARD, MOUSE ZOOM & CANVAS PAN ==================== */
+  let spacePanReady = false;
+
+  function isEditableTarget(el) {
+    if (!el) return false;
+    const tag = (el.tagName || '').toUpperCase();
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!el.isContentEditable;
+  }
+
+  function resolvePaneFromTarget(target) {
+    const rightMount = target && target.closest ? target.closest('#pane-mount-right') : null;
+    if (rightMount && ws.splitView && ws.splitView.enabled) {
+      const rf = rightFile();
+      if (rf) return { file: rf, mount: rightMount };
+    }
+    const leftMount = target && target.closest ? target.closest('#pane-mount-left, #editor-mount-single') : null;
+    if (leftMount) {
+      const lf = leftFile();
+      if (lf) return { file: lf, mount: leftMount };
+    }
+    return { file: activeFile(), mount: activeMountEl() };
+  }
+
+  // Smooth Ctrl + Mouse Wheel / Touchpad Pinch Zoom (anchored around cursor)
+  window.addEventListener('wheel', (e) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    const { file, mount } = resolvePaneFromTarget(e.target);
+    if (!file || !mount) return;
+    if (window.OfficePPT && window.OfficePPT.isOverlayOpen && window.OfficePPT.isOverlayOpen()) return;
+    e.preventDefault();
+    const ed = editorFor(file);
+    const cur = ed.getZoom(file);
+    const absY = Math.abs(e.deltaY);
+    const step = absY < 36 ? Math.max(2, Math.min(8, Math.round(absY * 0.45))) : 10;
+    const dir = e.deltaY < 0 ? 1 : -1;
+    const next = Math.max(25, Math.min(300, cur + dir * step));
+    applyZoom(next, file, mount, { anchorX: e.clientX, anchorY: e.clientY, showHud: true });
+  }, { passive: false });
+
+  // Middle-Mouse Drag OR Space + Left-Drag Canvas Panning (Word / PowerPoint / PDF)
+  document.addEventListener('pointerdown', (e) => {
+    const scroller = e.target && e.target.closest ? e.target.closest('.word-scroller, .ppt-stage-scroller, .pdf-scroller') : null;
+    if (!scroller) return;
+    const middleBtn = e.button === 1;
+    const spaceDrag = e.button === 0 && spacePanReady;
+    if (!middleBtn && !spaceDrag) return;
+    e.preventDefault();
+    const startX = e.clientX, startY = e.clientY;
+    const startSL = scroller.scrollLeft, startST = scroller.scrollTop;
+    scroller.classList.add('is-panning');
+    const onMove = (ev) => {
+      scroller.scrollLeft = startSL - (ev.clientX - startX);
+      scroller.scrollTop = startST - (ev.clientY - startY);
+    };
+    const onUp = () => {
+      scroller.classList.remove('is-panning');
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onUp);
+    };
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', onUp);
+  });
+
+  document.addEventListener('keyup', (e) => {
+    if (e.code === 'Space' && spacePanReady) {
+      spacePanReady = false;
+      document.querySelectorAll('.is-pan-ready').forEach((n) => n.classList.remove('is-pan-ready'));
+    }
+  });
+
   document.addEventListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey;
     const k = (e.key || '').toLowerCase();
+
+    if (e.code === 'Space' && !mod && !e.altKey && !e.shiftKey && !isEditableTarget(e.target)) {
+      const f = activeFile();
+      if (f && (!window.OfficePPT || !window.OfficePPT.isOverlayOpen())) {
+        e.preventDefault();
+        if (!spacePanReady) {
+          spacePanReady = true;
+          document.querySelectorAll('.word-scroller, .ppt-stage-scroller, .pdf-scroller').forEach((n) => n.classList.add('is-pan-ready'));
+        }
+        return;
+      }
+    }
 
     if (mod && e.shiftKey && k === 'e') {
       const f = activeFile();
@@ -1482,7 +1745,17 @@
         return;
       }
     }
-    if (mod && k === 'k') {
+    if (mod && e.shiftKey && k === 'h') {
+      e.preventDefault();
+      openClipboardHistory();
+      return;
+    }
+    if (mod && (e.key === '/' || e.key === '?')) {
+      e.preventDefault();
+      openShortcutsModal();
+      return;
+    }
+    if (mod && !e.altKey && !e.shiftKey && k === 'k') {
       e.preventDefault();
       window.OfficeCommandPalette.toggle(buildCommandPaletteList);
       return;
@@ -1541,20 +1814,28 @@
         return;
       }
     }
-    if (mod && (e.key === '=' || e.key === '+' || e.key === '-' || e.key === '0')) {
+    if (mod && !e.altKey && (e.key === '=' || e.key === '+' || e.key === '-' || e.key === '0' || e.key === ')' || e.code === 'NumpadAdd' || e.code === 'NumpadSubtract' || e.code === 'Numpad0')) {
       const f = activeFile();
       if (f) {
         e.preventDefault();
         const m = activeMountEl();
+        if (e.shiftKey && (e.key === '0' || e.key === ')' || e.code === 'Digit0')) {
+          fitActiveEditor('width', f, m);
+          return;
+        }
         const ed = editorFor(f);
         const cur = ed.getZoom(f);
-        const next = e.key === '0' ? 100 : (e.key === '-' ? cur - 10 : cur + 10);
-        ed.setZoom(next, f, m);
-        renderStatusbar(f);
+        const isReset = e.key === '0' || e.code === 'Numpad0';
+        const isMinus = e.key === '-' || e.code === 'NumpadSubtract';
+        const next = isReset ? 100 : (isMinus ? cur - 10 : cur + 10);
+        applyZoom(next, f, m, { showHud: true });
         return;
       }
     }
     if (e.key === 'Escape') {
+      if (zoomPopoverEl) { closeZoomPopover(); return; }
+      if (window.OfficeClipboard && window.OfficeClipboard.isDrawerOpen()) { window.OfficeClipboard.closeHistoryDrawer(); return; }
+      if (window.OfficeClipboard) window.OfficeClipboard.hidePasteOptionsPill();
       const sheet = document.getElementById('create-bottom-sheet');
       if (sheet) { sheet.remove(); return; }
       const inlineAi = document.getElementById('gehihi-inline-ai-bar');
@@ -1592,6 +1873,9 @@
   });
 
   window.__handleAndroidBack = function () {
+    if (zoomPopoverEl) { closeZoomPopover(); return 'handled'; }
+    if (window.OfficeClipboard && window.OfficeClipboard.isDrawerOpen()) { window.OfficeClipboard.closeHistoryDrawer(); return 'handled'; }
+    if (window.OfficeClipboard) window.OfficeClipboard.hidePasteOptionsPill();
     const sheet = document.getElementById('create-bottom-sheet');
     if (sheet) { sheet.remove(); return 'handled'; }
     const inlineAi = document.getElementById('gehihi-inline-ai-bar');
@@ -1612,6 +1896,7 @@
     render, scheduleSave, flushSave, toast, setUiTheme, toggleFocusMode,
     toggleSplitView, focusSplitPane, swapSplitPanes, toggleInkLayer,
     openAiSettingsModal, getAvailableDocsForAi,
+    openClipboardHistory, openShortcutsModal, applyZoom, fitActiveEditor, showZoomHud,
     openBackstage, closeBackstage, openFile, closeTab, createFromTemplate,
     showCreateDialog, showCreateBottomSheet, togglePinFile, quickSyncWorkspace,
     promptNewFolder, promptRenameFolder, trashFolder, restoreFolder,

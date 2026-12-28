@@ -331,20 +331,29 @@
 
   function setZoom(z, file, mountEl) {
     const st = getPdfState(file);
-    const nz = Math.max(50, Math.min(200, Math.round(z)));
+    const nz = Math.max(25, Math.min(300, Math.round(z)));
     if (nz === st.zoom) return;
+    const oldZoom = st.zoom || 100;
+    const targetMount = mountEl || st.mountEl;
+    const scroller = targetMount && targetMount.querySelector('.pdf-scroller');
+    const ratioY = scroller && scroller.scrollHeight > 0 ? (scroller.scrollTop + scroller.clientHeight / 2) / scroller.scrollHeight : null;
     st.zoom = nz;
     const zr = document.getElementById('sb-zoom-reset');
     const zs = document.getElementById('sb-zoom-slider');
-    if (zr) zr.textContent = nz + '%';
+    if (zr) zr.textContent = nz + '% ▾';
     if (zs) zs.value = String(nz);
     if (st.ribbonHost) {
       const rz = st.ribbonHost.querySelector('[data-pdf-act="zoomReset"]');
       if (rz) rz.textContent = nz + '%';
     }
-    const targetMount = mountEl || st.mountEl;
     if (targetMount) {
       render(targetMount, file, { ribbonHost: st.ribbonHost && st.ribbonHost.isConnected ? st.ribbonHost : null });
+      if (ratioY != null && oldZoom !== nz) {
+        requestAnimationFrame(() => {
+          const ns = targetMount.querySelector('.pdf-scroller');
+          if (ns && ns.scrollHeight > 0) ns.scrollTop = Math.max(0, ratioY * ns.scrollHeight - ns.clientHeight / 2);
+        });
+      }
     } else {
       A().render();
     }
@@ -360,6 +369,21 @@
     if (!sz) return;
     const availW = Math.max(240, scroller.clientWidth - 48);
     const desiredScale = availW / sz.w;
+    const z = Math.round((desiredScale / BASE_SCALE) * 100);
+    setZoom(z, file, root);
+  }
+
+  async function fitPage(file, mountEl) {
+    const st = getPdfState(file);
+    const root = mountEl || st.mountEl;
+    if (!root || !st.pdfDoc) return;
+    const scroller = root.querySelector('.pdf-scroller');
+    if (!scroller) return;
+    const sz = st.pageSizes[st.currentPage] || st.pageSizes[1];
+    if (!sz) return;
+    const availW = Math.max(240, scroller.clientWidth - 48);
+    const availH = Math.max(200, scroller.clientHeight - 48);
+    const desiredScale = Math.min(availW / sz.w, availH / sz.h);
     const z = Math.round((desiredScale / BASE_SCALE) * 100);
     setZoom(z, file, root);
   }
@@ -911,6 +935,8 @@
     redo,
     getZoom: (file) => getPdfState(file).zoom,
     setZoom,
+    fitWidth,
+    fitPage,
     updateStatsBar,
     handleShortcut,
     runAction,

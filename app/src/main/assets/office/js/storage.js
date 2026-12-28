@@ -526,7 +526,7 @@
     const now = Date.now();
     return {
       version: 3,
-      uiTheme: 'colorful',
+      uiTheme: 'light',
       folders: [f1, f2, f3],
       files: [
         { id: 'doc_cv1', title: 'Công văn đề xuất kế hoạch 2027', type: 'word', folderId: f1.id, tag: 'work', starred: true, isTrashed: false, pin: '', versions: [], createdAt: now - 3600000 * 12, updatedAt: now - 3600000 * 2, wordData: WORD_TEMPLATES[1].create() },
