@@ -270,6 +270,14 @@
       syncZoomSpacer(file, mountEl);
     }
 
+    if (st.inkHandle) {
+      if (opts.isGestureEnd && st.inkHandle.syncResolution) {
+        st.inkHandle.syncResolution(false);
+      } else if (st.inkHandle.scheduleSyncResolution) {
+        st.inkHandle.scheduleSyncResolution(130);
+      }
+    }
+
     const slider = document.getElementById('sb-zoom-slider');
     const btn = document.getElementById('sb-zoom-reset');
     if (slider) slider.value = String(clamped);
@@ -3329,9 +3337,8 @@
         },
         isVisible: () => wd.inkVisible !== false,
         getZoom: () => st.zoom,
-        onSetZoom: (z) => {
-          setZoom(z, file, mountEl);
-          A().renderStatusbar(file);
+        onSetZoom: (z, opts) => {
+          setZoom(z, file, mountEl, opts);
         }
       });
 
@@ -4063,19 +4070,22 @@
     const pW = wd.orientation === 'landscape' ? base.h : base.w;
     const pH = wd.orientation === 'landscape' ? base.w : base.h;
     const m = getMarginsPx(wd);
-    const inkSvg = wd.inkVisible !== false ? Ink().strokesToSvgOverlay(wd.inkStrokes, pW, pH) : '';
+    // Match the live editor ink logical surface height when available
+    const livePaper = document.querySelector('.word-paper');
+    const inkH = Math.max(pH, (livePaper && livePaper.offsetHeight) ? livePaper.offsetHeight : pH);
+    const inkSvg = (Ink() && wd.inkVisible !== false) ? Ink().strokesToSvgOverlay(wd.inkStrokes, pW, inkH) : '';
     const colCss = (wd.columns === 2 || wd.columns === 3) ? `column-count:${wd.columns};column-gap:24px;` : '';
     const fnHtml = renderFootnotesSection(file);
 
     return {
       landscape: wd.orientation === 'landscape',
-      html: `<div class="print-word-page" style="padding:${Math.round(m.top * 0.6)}px ${Math.round(m.right * 0.6)}px; background:${wd.pageColor || '#FFFFFF'}; min-height:${Math.round(pH * 0.85)}px;">
+      html: `<div class="print-word-page" style="width:${pW}px;max-width:100%;margin:0 auto;padding:${m.top}px ${m.right}px ${m.bottom}px ${m.left}px;background:${wd.pageColor || '#FFFFFF'};min-height:${inkH}px;box-sizing:border-box;">
         ${inkSvg}
-        ${wd.watermark ? `<div style="position:fixed;top:40%;left:10%;right:10%;text-align:center;font-size:64pt;font-weight:800;color:rgba(15,23,42,0.06);transform:rotate(-32deg);pointer-events:none;">${S().escHtml(wd.watermark)}</div>` : ''}
-        ${wd.header ? `<div style="font-size:9.5pt;color:#6B7280;border-bottom:1px solid #E5E7EB;padding-bottom:4px;margin-bottom:14px;">${S().escHtml(wd.header)}</div>` : ''}
-        <div style="${colCss}line-height:1.5;font-size:13pt;">${wd.html || ''}</div>
+        ${wd.watermark ? `<div style="position:fixed;top:40%;left:10%;right:10%;text-align:center;font-size:64pt;font-weight:800;color:rgba(15,23,42,0.06);transform:rotate(-32deg);pointer-events:none;z-index:1;">${S().escHtml(wd.watermark)}</div>` : ''}
+        ${wd.header ? `<div style="font-size:9.5pt;color:#6B7280;border-bottom:1px solid #E5E7EB;padding-bottom:4px;margin-bottom:14px;position:relative;z-index:2;">${S().escHtml(wd.header)}</div>` : ''}
+        <div style="${colCss}line-height:1.5;font-size:13pt;position:relative;z-index:2;">${wd.html || ''}</div>
         ${fnHtml}
-        ${wd.footer ? `<div style="font-size:9.5pt;color:#6B7280;border-top:1px solid #E5E7EB;padding-top:4px;margin-top:16px;">${S().escHtml(wd.footer)}</div>` : ''}
+        ${wd.footer ? `<div style="font-size:9.5pt;color:#6B7280;border-top:1px solid #E5E7EB;padding-top:4px;margin-top:16px;position:relative;z-index:2;">${S().escHtml(wd.footer)}</div>` : ''}
       </div>`
     };
   }

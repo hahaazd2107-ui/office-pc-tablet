@@ -1382,9 +1382,8 @@
       },
       isVisible: () => sl.inkVisible !== false,
       getZoom: () => st.zoom,
-      onSetZoom: (z) => {
-        setZoom(z, file, container);
-        A().renderStatusbar(file);
+      onSetZoom: (z, opts) => {
+        setZoom(z, file, container, opts);
       }
     });
   }
@@ -1421,6 +1420,9 @@
     host.style.height = Math.round(dims.h * scale) + 'px';
     canvas.style.transform = `scale(${scale})`;
     canvas.dataset.scale = String(scale);
+    if (state.inkHandle && state.inkHandle.scheduleSyncResolution) {
+      state.inkHandle.scheduleSyncResolution(140);
+    }
     return scale;
   }
 
@@ -1450,6 +1452,14 @@
       scroller.scrollTop = Math.max(0, contentHostTop + slideY * newScale - vy);
     } else {
       fitStage(file, mountEl);
+    }
+
+    if (state.inkHandle) {
+      if (opts.isGestureEnd && state.inkHandle.syncResolution) {
+        state.inkHandle.syncResolution(false);
+      } else if (state.inkHandle.scheduleSyncResolution) {
+        state.inkHandle.scheduleSyncResolution(130);
+      }
     }
 
     const slider = document.getElementById('sb-zoom-slider');
@@ -1897,7 +1907,13 @@
 
     const syncShowSize = () => {
       const { vw, vh } = getShowSize();
-      ink.width = vw; ink.height = vh;
+      const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2.5));
+      ink.width = Math.round(vw * dpr);
+      ink.height = Math.round(vh * dpr);
+      ink.style.width = vw + 'px';
+      ink.style.height = vh + 'px';
+      const ctx = ink.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const scale = Math.min(vw / dims.w, vh / dims.h);
       stage.style.width = Math.round(dims.w * scale) + 'px';
       stage.style.height = Math.round(dims.h * scale) + 'px';
@@ -1908,6 +1924,8 @@
     syncShowSize();
     ov._resizeHandler = syncShowSize;
     window.addEventListener('resize', ov._resizeHandler);
+
+    let activeInkId = null, ssStroke = null, ssCommitted = [], swipeX = null;
 
     const drawSlide = () => {
       const sl = pd.slides[visibleIndices[pos]];
@@ -1922,7 +1940,13 @@
         </div>
       </div>`;
       counter.textContent = `${pos + 1} / ${visibleIndices.length}`;
-      ink.getContext('2d').clearRect(0, 0, ink.width, ink.height);
+      ssCommitted = [];
+      ssStroke = null;
+      const ictx = ink.getContext('2d');
+      ictx.save();
+      ictx.setTransform(1, 0, 0, 1, 0, 0);
+      ictx.clearRect(0, 0, ink.width, ink.height);
+      ictx.restore();
     };
     drawSlide();
 
@@ -1951,12 +1975,20 @@
       ov.querySelector('#ss-btn-black').classList.toggle('active', !!curtainMode);
     };
 
+    const clearSsInk = () => {
+      const ictx = ink.getContext('2d');
+      ictx.save();
+      ictx.setTransform(1, 0, 0, 1, 0, 0);
+      ictx.clearRect(0, 0, ink.width, ink.height);
+      ictx.restore();
+    };
+
     ov.querySelector('#ss-prev').onclick = (e) => { e.stopPropagation(); go(-1); };
     ov.querySelector('#ss-next').onclick = (e) => { e.stopPropagation(); go(1); };
     ov.querySelector('#ss-btn-laser').onclick = (e) => { e.stopPropagation(); setTool('laser'); };
     ov.querySelector('#ss-btn-pen').onclick = (e) => { e.stopPropagation(); setTool('pen'); };
     ov.querySelector('#ss-btn-hilite').onclick = (e) => { e.stopPropagation(); setTool('hilite'); };
-    ov.querySelector('#ss-btn-clear').onclick = (e) => { e.stopPropagation(); ink.getContext('2d').clearRect(0, 0, ink.width, ink.height); };
+    ov.querySelector('#ss-btn-clear').onclick = (e) => { e.stopPropagation(); clearSsInk(); };
     ov.querySelector('#ss-btn-black').onclick = (e) => { e.stopPropagation(); toggleCurtain('black'); };
     ov.querySelector('#ss-btn-auto').onclick = (e) => {
       e.stopPropagation();
@@ -1967,32 +1999,27 @@
     };
     ov.querySelector('#ss-btn-exit').onclick = (e) => { e.stopPropagation(); exitOverlays(); };
 
-    let activeInkId = null, ssStroke = null, swipeX = null;
     ink.style.touchAction = 'none';
     ink.style.userSelect = 'none';
     ink.style.webkitUserSelect = 'none';
     const ssCtx = ink.getContext('2d');
-    const drawSsSeg = (prev, cur, isHi, pressure) => {
-      ssCtx.save();
-      ssCtx.lineCap = 'round';
-      ssCtx.lineJoin = 'round';
-      ssCtx.strokeStyle = isHi ? 'rgba(250, 204, 21, 0.45)' : '#EF4444';
-      const base = isHi ? 18 : 4;
-      ssCtx.lineWidth = isHi ? base : Math.max(1.2, base * (0.62 + pressure * 0.78));
-      const mx = (prev.x + cur.x) / 2;
-      const my = (prev.y + cur.y) / 2;
-      ssCtx.beginPath();
-      ssCtx.moveTo(prev.x, prev.y);
-      ssCtx.quadraticCurveTo(prev.x, prev.y, mx, my);
-      ssCtx.lineTo(cur.x, cur.y);
-      ssCtx.stroke();
-      ssCtx.restore();
+    const repaintSsInk = () => {
+      const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2.5));
+      ssCtx.setTransform(1, 0, 0, 1, 0, 0);
+      ssCtx.clearRect(0, 0, ink.width, ink.height);
+      ssCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (Ink() && Ink().drawSingleStroke) {
+        ssCommitted.forEach((s) => Ink().drawSingleStroke(ssCtx, s));
+        if (ssStroke) Ink().drawSingleStroke(ssCtx, ssStroke);
+      }
     };
+    ov.querySelector('#ss-btn-clear').onclick = (e) => { e.stopPropagation(); ssCommitted = []; ssStroke = null; clearSsInk(); };
+    ov.querySelector('#ss-prev').onclick = (e) => { e.stopPropagation(); ssCommitted = []; ssStroke = null; go(-1); };
+    ov.querySelector('#ss-next').onclick = (e) => { e.stopPropagation(); ssCommitted = []; ssStroke = null; go(1); };
     const isInkDrawAllowed = (e) => (inkTool === 'pen' || inkTool === 'hilite') && (e.pointerType === 'pen' || e.pointerType === 'mouse');
 
     ink.addEventListener('pointerdown', (e) => {
       if (!isInkDrawAllowed(e)) {
-        // Touch on active ink canvas should swipe slides, not draw ink
         if (e.pointerType === 'touch') swipeX = e.clientX;
         return;
       }
@@ -2001,33 +2028,41 @@
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
       activeInkId = e.pointerId;
       const p = (e.pressure && e.pressure > 0) ? e.pressure : 0.5;
-      ssStroke = { x: e.clientX, y: e.clientY, p };
-      drawSsSeg(ssStroke, { x: e.clientX + 0.1, y: e.clientY + 0.1 }, inkTool === 'hilite', p);
+      ssStroke = {
+        tool: inkTool === 'hilite' ? 'highlighter' : 'pen',
+        color: inkTool === 'hilite' ? '#FACC15' : '#EF4444',
+        width: inkTool === 'hilite' ? 6 : 4,
+        points: [[e.clientX, e.clientY, p]]
+      };
+      repaintSsInk();
     }, { passive: false });
     ink.addEventListener('pointermove', (e) => {
       if (activeInkId === null || e.pointerId !== activeInkId || !ssStroke) return;
       e.preventDefault();
       e.stopPropagation();
       const evs = (typeof e.getCoalescedEvents === 'function' && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];
-      const isHi = inkTool === 'hilite';
+      let added = false;
       evs.forEach((ev) => {
-        const p = (ev.pressure && ev.pressure > 0) ? ev.pressure : ssStroke.p;
-        const cur = { x: ev.clientX, y: ev.clientY, p: ssStroke.p * 0.5 + p * 0.5 };
-        if (Math.hypot(cur.x - ssStroke.x, cur.y - ssStroke.y) >= 0.35) {
-          drawSsSeg(ssStroke, cur, isHi, cur.p);
-          ssStroke = cur;
+        const pts = ssStroke.points;
+        const prev = pts[pts.length - 1];
+        const p = (ev.pressure && ev.pressure > 0) ? ev.pressure : prev[2];
+        if (Math.hypot(ev.clientX - prev[0], ev.clientY - prev[1]) >= 0.4) {
+          pts.push([ev.clientX, ev.clientY, p]);
+          added = true;
         }
       });
+      if (added) repaintSsInk();
     }, { passive: false });
     const endSsInk = (e) => {
       if (activeInkId !== null && (!e || e.pointerId === activeInkId)) {
         try { if (e && e.currentTarget && e.currentTarget.releasePointerCapture) e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) {}
-        activeInkId = null; ssStroke = null;
+        if (ssStroke) { ssCommitted.push(ssStroke); ssStroke = null; repaintSsInk(); }
+        activeInkId = null;
         return;
       }
       if (e && e.pointerType === 'touch' && swipeX != null) {
         const diff = e.clientX - swipeX; swipeX = null;
-        if (Math.abs(diff) > 55) go(diff < 0 ? 1 : -1);
+        if (Math.abs(diff) > 55) { ssCommitted = []; go(diff < 0 ? 1 : -1); }
       }
     };
     ink.addEventListener('pointerup', endSsInk);
@@ -2540,11 +2575,17 @@
   function buildPrintStage(file) {
     use(file);
     const pd = file.pptData, dims = getDims(file);
-    const scale = dims.w > dims.h ? 1.0 : 0.72;
-    const html = pd.slides.filter((s) => !s.hidden).map((sl) => `
-      <div class="print-slide-page" style="width:${dims.w}px;height:${dims.h}px;background:${slideBgStyle(sl)};transform:scale(${scale});transform-origin:top left;">
-        ${renderSlideInner(sl, false)}
-        ${Ink() && sl.inkVisible !== false ? Ink().strokesToSvgOverlay(sl.inkStrokes || [], dims.w, dims.h) : ''}
+    // Exact ISO A4 landscape dimensions in CSS px at 96dpi: 297mm = 1122.52px, 209.2mm = 790.68px
+    const pageW = 1122.52;
+    const pageH = 790.68;
+    const fitScale = Math.min(pageW / dims.w, pageH / dims.h);
+    const visibleSlides = pd.slides.filter((s) => !s.hidden);
+    const html = visibleSlides.map((sl, idx) => `
+      <div class="print-slide-page" style="width:297mm;height:208.5mm;display:flex;align-items:center;justify-content:center;background:#FFFFFF;overflow:hidden;position:relative;${idx === visibleSlides.length - 1 ? 'page-break-after:auto;break-after:auto;' : ''}">
+        <div class="print-slide-inner" style="width:${dims.w}px;height:${dims.h}px;background:${slideBgStyle(sl)};transform:scale(${fitScale.toFixed(4)});transform-origin:center center;position:relative;overflow:hidden;flex-shrink:0;">
+          ${renderSlideInner(sl, false)}
+          ${Ink() && sl.inkVisible !== false ? Ink().strokesToSvgOverlay(sl.inkStrokes || [], dims.w, dims.h) : ''}
+        </div>
       </div>`).join('');
     return { landscape: true, html };
   }

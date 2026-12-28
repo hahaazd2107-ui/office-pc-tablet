@@ -245,10 +245,10 @@
     const heroHtml = isHome && !q ? `
       <div class="hub-hero">
         <div class="hub-hero-brand">
-          <img src="img/gehihi-logo.png" class="hub-hero-avatar" alt="Gehihi Office PC v7.0">
+          <img src="img/gehihi-logo.png" class="hub-hero-avatar" alt="Gehihi Office PC v7.1">
           <div>
             <h2>${greetingText()}</h2>
-            <p>Gehihi Office PC v7.0 — Soạn thảo Docs, trình chiếu Slides &amp; xem PDF chuẩn máy tính.</p>
+            <p>Gehihi Office PC v7.1 — Soạn thảo Docs, trình chiếu Slides &amp; xem PDF chuẩn máy tính.</p>
           </div>
         </div>
         <div class="hub-hero-stats">

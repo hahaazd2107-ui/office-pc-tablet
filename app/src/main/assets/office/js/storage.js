@@ -318,8 +318,8 @@
             elements: [
               makeEl({ type: 'shape', shape: 'roundRect', x: 70, y: 120, w: 180, h: 36, fill: '#0284C7', radius: 18 }),
               makeEl({ type: 'text', x: 70, y: 124, w: 180, h: 30, text: 'PITCH DECK 2027', fontSize: 13, bold: true, color: '#FFFFFF', align: 'center', vAlign: 'middle' }),
-              makeEl({ type: 'text', x: 70, y: 182, w: 780, h: 120, text: 'GIẢI PHÁP VĂN PHÒNG\nTHẾ HỆ MỚI', fontSize: 52, bold: true, color: '#FFFFFF', anim: 'flyUp' }),
-              makeEl({ type: 'text', x: 70, y: 332, w: 660, h: 64, text: 'Tối ưu năng suất làm việc trên máy tính bảng với giao diện PC chuẩn mực.', fontSize: 21, color: '#CBD5E1', anim: 'fadeIn' }),
+              makeEl({ type: 'text', x: 70, y: 180, w: 780, h: 158, text: 'GIẢI PHÁP VĂN PHÒNG\nTHẾ HỆ MỚI', fontSize: 52, bold: true, color: '#FFFFFF', anim: 'flyUp' }),
+              makeEl({ type: 'text', x: 70, y: 344, w: 660, h: 68, text: 'Tối ưu năng suất làm việc trên máy tính bảng với giao diện PC chuẩn mực.', fontSize: 21, color: '#CBD5E1', anim: 'fadeIn' }),
               makeEl({ type: 'shape', shape: 'circle', x: 760, y: 150, w: 260, h: 260, fill: '#38BDF8', opacity: 0.14 }),
               makeEl({ type: 'shape', shape: 'circle', x: 820, y: 260, w: 170, h: 170, fill: '#F59E0B', opacity: 0.16 })
             ]

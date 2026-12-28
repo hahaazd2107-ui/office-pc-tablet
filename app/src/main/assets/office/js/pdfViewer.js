@@ -47,7 +47,9 @@
         renderedThumbs: new Set(),
         mountEl: null,
         ribbonHost: null,
-        renderGen: 0
+        renderGen: 0,
+        zoomRenderTimer: 0,
+        zoomedRenderScale: 0
       });
     }
     return fileStates.get(file.id);
@@ -329,14 +331,44 @@
     updateStatsBar(file);
   }
 
-  function setZoom(z, file, mountEl) {
+  function scheduleCrispPdfReRender(file, st, root, delayMs = 190) {
+    clearTimeout(st.zoomRenderTimer);
+    st.zoomRenderTimer = setTimeout(() => {
+      if (!st.pdfDoc || !root || !root.isConnected) return;
+      const scroller = root.querySelector('.pdf-scroller');
+      if (!scroller) return;
+      const scale = BASE_SCALE * (st.zoom / 100);
+      if (Math.abs((st.zoomedRenderScale || 0) - scale) < 0.015) return;
+      st.zoomedRenderScale = scale;
+      // Re-render visible + adjacent pages in-place without destroying DOM or ink handles
+      const sRect = scroller.getBoundingClientRect();
+      const cards = scroller.querySelectorAll('.pdf-page-card');
+      cards.forEach((card) => {
+        const cr = card.getBoundingClientRect();
+        const isNear = cr.bottom >= sRect.top - 900 && cr.top <= sRect.bottom + 900;
+        const p = Number(card.dataset.pageNum);
+        if (isNear) {
+          st.renderedPages.delete(p);
+          renderSinglePage(file, st, p, card, scroller, st.renderGen);
+        } else {
+          st.renderedPages.delete(p);
+        }
+      });
+      // Sharpen any active ink overlays cleanly
+      st.inkHandles.forEach((h) => {
+        if (h && h.syncResolution) h.syncResolution(false);
+      });
+    }, delayMs);
+  }
+
+  function setZoom(z, file, mountEl, opts = {}) {
     const st = getPdfState(file);
-    const nz = Math.max(25, Math.min(300, Math.round(z)));
-    if (nz === st.zoom) return;
+    const nz = Math.max(25, Math.min(300, Math.round(Number(z) || 100)));
     const oldZoom = st.zoom || 100;
     const targetMount = mountEl || st.mountEl;
     const scroller = targetMount && targetMount.querySelector('.pdf-scroller');
-    const ratioY = scroller && scroller.scrollHeight > 0 ? (scroller.scrollTop + scroller.clientHeight / 2) / scroller.scrollHeight : null;
+    const cards = scroller ? scroller.querySelectorAll('.pdf-page-card') : [];
+
     st.zoom = nz;
     const zr = document.getElementById('sb-zoom-reset');
     const zs = document.getElementById('sb-zoom-slider');
@@ -346,14 +378,69 @@
       const rz = st.ribbonHost.querySelector('[data-pdf-act="zoomReset"]');
       if (rz) rz.textContent = nz + '%';
     }
-    if (targetMount) {
-      render(targetMount, file, { ribbonHost: st.ribbonHost && st.ribbonHost.isConnected ? st.ribbonHost : null });
-      if (ratioY != null && oldZoom !== nz) {
-        requestAnimationFrame(() => {
-          const ns = targetMount.querySelector('.pdf-scroller');
-          if (ns && ns.scrollHeight > 0) ns.scrollTop = Math.max(0, ratioY * ns.scrollHeight - ns.clientHeight / 2);
-        });
+
+    if (scroller && cards.length > 0 && oldZoom > 0) {
+      // Capture anchor point relative to viewport & document before resizing
+      const sr = scroller.getBoundingClientRect();
+      const vx = opts.anchorX != null ? (opts.anchorX - sr.left) : (sr.width / 2);
+      const vy = opts.anchorY != null ? (opts.anchorY - sr.top) : (sr.height / 2);
+      const oldScrollX = scroller.scrollLeft;
+      const oldScrollY = scroller.scrollTop;
+      const oldScale = BASE_SCALE * (oldZoom / 100);
+      const newScale = BASE_SCALE * (nz / 100);
+      const ratio = newScale / oldScale;
+
+      // Measure anchor card for precise vertical tracking
+      let anchorCard = null;
+      let relTop = 0;
+      let relLeft = 0;
+      for (let i = 0; i < cards.length; i++) {
+        const cr = cards[i].getBoundingClientRect();
+        if (cr.bottom >= sr.top + vy) {
+          anchorCard = cards[i];
+          relTop = (sr.top + vy) - cr.top;
+          relLeft = (sr.left + vx) - cr.left;
+          break;
+        }
       }
+
+      // Instantly resize all page cards smoothly at 60fps (zero DOM teardown / zero flash!)
+      cards.forEach((card) => {
+        const p = Number(card.dataset.pageNum);
+        const sz = st.pageSizes[p] || { w: 595, h: 842 };
+        const cssW = Math.round(sz.w * newScale);
+        const cssH = Math.round(sz.h * newScale);
+        card.style.width = cssW + 'px';
+        card.style.height = cssH + 'px';
+        const cv = card.querySelector('canvas.pdf-render-canvas');
+        if (cv) {
+          cv.style.width = cssW + 'px';
+          cv.style.height = cssH + 'px';
+        }
+        const tl = card.querySelector('.pdf-text-layer');
+        if (tl) {
+          tl.style.transformOrigin = 'top left';
+          const renderScale = Number(tl.dataset.renderScale || newScale);
+          tl.style.transform = `scale(${(newScale / renderScale).toFixed(4)})`;
+        }
+      });
+
+      // Keep anchor point locked under fingers/cursor
+      if (anchorCard) {
+        const ar = anchorCard.getBoundingClientRect();
+        const cardTopInScroll = (ar.top - sr.top) + scroller.scrollTop;
+        const cardLeftInScroll = (ar.left - sr.left) + scroller.scrollLeft;
+        scroller.scrollTop = Math.max(0, cardTopInScroll + relTop * ratio - vy);
+        scroller.scrollLeft = Math.max(0, cardLeftInScroll + relLeft * ratio - vx);
+      } else {
+        scroller.scrollTop = Math.max(0, (oldScrollY + vy) * ratio - vy);
+        scroller.scrollLeft = Math.max(0, (oldScrollX + vx) * ratio - vx);
+      }
+
+      // Re-render visible pages crisply at full HiDPI after zoom settles
+      scheduleCrispPdfReRender(file, st, targetMount, opts.isGestureEnd ? 50 : 190);
+    } else if (targetMount) {
+      render(targetMount, file, { ribbonHost: st.ribbonHost && st.ribbonHost.isConnected ? st.ribbonHost : null });
     } else {
       A().render();
     }
@@ -599,26 +686,36 @@
         textLayer.className = 'pdf-text-layer';
         cardEl.appendChild(textLayer);
       }
+      textLayer.dataset.renderScale = String(scale);
+      textLayer.style.transform = '';
+      st.zoomedRenderScale = scale;
       await renderTextLayerSafe(page, textLayer, viewport);
       if (st.renderGen !== gen || !cardEl.isConnected) return;
 
       const pd = ensurePdfData(file);
       if (Ink()) {
-        const handle = Ink().attachSurface({
-          hostEl: cardEl,
-          scrollerEl,
-          logicalW: Math.round(baseVp.width),
-          logicalH: Math.round(baseVp.height),
-          getStrokes: () => pd.pageInk[pageNum] || [],
-          setStrokes: (next) => {
-            pd.pageInk[pageNum] = next;
-            commitInkChange(file, st.mountEl);
-          },
-          isVisible: () => pd.inkVisible !== false,
-          getZoom: () => st.zoom,
-          onSetZoom: (z) => { setZoom(z, file, st.mountEl); A().renderStatusbar(file); }
-        });
-        if (handle) st.inkHandles.push(handle);
+        if (cardEl._pdfInkHandle && cardEl._pdfInkHandle.syncResolution) {
+          cardEl._pdfInkHandle.redraw();
+        } else {
+          const handle = Ink().attachSurface({
+            hostEl: cardEl,
+            scrollerEl,
+            logicalW: Math.round(baseVp.width),
+            logicalH: Math.round(baseVp.height),
+            getStrokes: () => pd.pageInk[pageNum] || [],
+            setStrokes: (next) => {
+              pd.pageInk[pageNum] = next;
+              commitInkChange(file, st.mountEl);
+            },
+            isVisible: () => pd.inkVisible !== false,
+            getZoom: () => st.zoom,
+            onSetZoom: (z, opts) => { setZoom(z, file, st.mountEl, opts); }
+          });
+          if (handle) {
+            cardEl._pdfInkHandle = handle;
+            st.inkHandles.push(handle);
+          }
+        }
       }
     } catch (err) {
       st.renderedPages.delete(pageNum);
@@ -920,9 +1017,11 @@
         ? Ink().strokesToSvgOverlay(pd.pageInk[p] || [], Math.round(baseVp.width), Math.round(baseVp.height))
         : '';
       pagesHtml.push(`
-        <div class="print-pdf-page" style="position:relative;width:100%;max-width:794px;margin:0 auto;page-break-after:always;background:#FFFFFF;">
-          <img src="${dataUrl}" style="display:block;width:100%;height:auto;">
-          ${inkSvg}
+        <div class="print-pdf-page" style="position:relative;width:100%;height:${firstW > firstH ? '208.5mm' : '295.5mm'};display:flex;align-items:center;justify-content:center;margin:0 auto;${p === pdfDoc.numPages ? 'page-break-after:auto;break-after:auto;' : 'page-break-after:always;break-after:page;'}background:#FFFFFF;overflow:hidden;">
+          <div style="position:relative;max-width:100%;max-height:100%;width:auto;height:auto;display:inline-block;">
+            <img src="${dataUrl}" style="display:block;max-width:${firstW > firstH ? '297mm' : '210mm'};max-height:${firstW > firstH ? '208mm' : '295mm'};width:auto;height:auto;">
+            ${inkSvg}
+          </div>
         </div>`);
     }
     return { landscape: firstW > firstH, html: pagesHtml.join('') };

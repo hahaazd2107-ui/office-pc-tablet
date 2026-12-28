@@ -627,7 +627,7 @@
   function openShortcutsModal() {
     const row = (label, keys) => `<div class="kbd-row"><span>${label}</span><span class="kbd-keys">${keys.map((k) => `<span class="kbd-key">${k}</span>`).join('')}</span></div>`;
     showModal({
-      title: 'Phím tắt Bàn phím & Chuột PC (Gehihi Office PC v7.0)',
+      title: 'Phím tắt Bàn phím & Chuột PC (Gehihi Office PC v7.1)',
       wide: true,
       hideConfirm: true,
       cancelText: 'Đóng',
@@ -682,7 +682,7 @@
     const isSplit = !!(ws.splitView && ws.splitView.enabled && leftFile());
 
     bar.innerHTML = `
-      <div class="app-brand" id="tb-brand" title="Gehihi Office PC v7.0 — 13-inch Tablet Workstation">
+      <div class="app-brand" id="tb-brand" title="Gehihi Office PC v7.1 — 13-inch Tablet Workstation">
         ${window.icon('hub', 22)}<span>Gehihi Office</span>
       </div>
       <div class="qat">
@@ -792,7 +792,7 @@
       const cnt = ws.files.filter((f) => !f.isTrashed).length;
       const fld = ws.folders.filter((f) => !f.isTrashed).length;
       sb.innerHTML = `
-        <div class="status-left"><span>Gehihi Office PC v7.0</span><span>•</span><span>${fld} thư mục, ${cnt} tệp</span></div>
+        <div class="status-left"><span>Gehihi Office PC v7.1</span><span>•</span><span>${fld} thư mục, ${cnt} tệp</span></div>
         <div class="status-right">
           <button class="status-btn" id="sb-kbd-help" title="Bảng phím tắt PC (Ctrl+/)">${window.icon('keyboard', 13)} Phím tắt</button>
           <button class="status-btn" id="sb-theme-quick">${window.icon('theme', 12)} Giao diện</button>
@@ -1159,7 +1159,7 @@
         <div class="bs-card" style="font-size:13px;line-height:1.9;">
           <div><strong>Ngày tạo:</strong> ${S().formatDate(file.createdAt)}</div>
           <div><strong>Sửa gần nhất:</strong> ${S().formatDate(file.updatedAt)}</div>
-          <div><strong>Phiên bản:</strong> Gehihi Office PC v7.0.0 — 13-inch Tablet Workstation (Bàn phím &amp; Chuột chuẩn PC, Clipboard toàn diện, Zoom 25%–300%, xuất DOCX/PPTX/PDF &amp; Bút Lenovo)</div>
+          <div><strong>Phiên bản:</strong> Gehihi Office PC v7.1.0 — 13-inch Tablet Workstation (Bàn phím &amp; Chuột chuẩn PC, Clipboard toàn diện, Zoom 25%–300%, xuất DOCX/PPTX/PDF &amp; Bút Lenovo)</div>
         </div>`;
     } else if (backstageTab === 'export' && file) {
       const shareExt = file.type === 'word' ? '.docx' : file.type === 'ppt' ? '.pptx' : '.pdf';
@@ -1605,8 +1605,39 @@
       if (f.type === 'pdf') toast('Đang chuẩn bị các trang PDF kèm chú thích...');
       const stage = document.getElementById('print-stage');
       const result = await Promise.resolve(editorFor(f).buildPrintStage(f));
+      const isLand = !!result.landscape;
+
+      // Dynamically enforce exact A4 orientation & zero default margin for Android PrintManager & PDF export
+      let pageStyle = document.getElementById('print-page-style');
+      if (!pageStyle) {
+        pageStyle = document.createElement('style');
+        pageStyle.id = 'print-page-style';
+        document.head.appendChild(pageStyle);
+      }
+      pageStyle.textContent = `@page { size: ${isLand ? '297mm 210mm' : '210mm 297mm'}; margin: 0; }`;
+
+      stage.classList.toggle('print-landscape', isLand);
+      stage.classList.toggle('print-portrait', !isLand);
       stage.innerHTML = result.html;
-      if (S().hasNative()) window.NativeOffice.printDocument(safeName(f.title), !!result.landscape);
+
+      // Wait for embedded images (PDF pages, slide photos, charts) to decode fully before printing
+      const imgs = Array.from(stage.querySelectorAll('img'));
+      if (imgs.length) {
+        await Promise.all(imgs.map((img) => {
+          if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+          if (typeof img.decode === 'function') {
+            return img.decode().catch(() => {});
+          }
+          return new Promise((res) => {
+            img.addEventListener('load', res, { once: true });
+            img.addEventListener('error', res, { once: true });
+          });
+        }));
+      }
+      // Wait 2 frames for SVG ink overlays & CSS transforms to paint cleanly in WebView
+      await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+
+      if (S().hasNative()) window.NativeOffice.printDocument(safeName(f.title), isLand);
       else window.print();
     } catch (err) {
       toast('Lỗi xuất PDF / In: ' + ((err && err.message) || 'Không xác định'));
