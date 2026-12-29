@@ -1,12 +1,14 @@
 /* ============================================================================
-   Gehihi Office PC v5.0 — 13-Inch Tablet Workstation Shell
+   Gehihi Office PC v7.2 — 13-Inch Tablet Workstation Shell
    Multi-Tab, Dual-Pane Resizable Split View, Ctrl+K Command Palette,
-   Bottom Sheet + Tạo mới, Quick Sync, Gemini API (Free Tier), Version History
+   Onboarding, Tablet Touch Mode (44px), Gemini API (Free Tier), Version History
    ============================================================================ */
 (function () {
   const S = () => window.OfficeStorage;
   const G = () => window.GeminiService;
   const Ink = () => window.OfficeInk;
+  const LS_ONBOARDING_KEY = 'gehihi_onboarding_done_v1';
+  const LS_TOUCH_MODE_KEY = 'gehihi_tablet_touch_mode';
 
   let ws = S().loadWorkspace();
   let saveTimer = null;
@@ -15,6 +17,13 @@
   let focusMode = false;
   let activeModalEl = null;
   let activeCtxEl = null;
+  let ribbonOverflowEl = null;
+  let ribbonOverflowOutside = null;
+  let tabletTouchMode = false;
+  try {
+    tabletTouchMode = localStorage.getItem(LS_TOUCH_MODE_KEY) === '1';
+  } catch (_) {}
+  document.body.classList.toggle('tablet-touch-mode', tabletTouchMode);
   const unlockedSessionIds = new Set();
 
   function getValidFile(id) {
@@ -107,11 +116,11 @@
     const uiTheme = ws.uiTheme || 'light';
     document.body.classList.add('ui-' + uiTheme);
 
-    let statusHex = '#193A6E';
+    let statusHex = '#0F3D3E';
     if (!file) document.body.classList.add('mode-hub');
-    else if (file.type === 'word') { document.body.classList.add('mode-word'); statusHex = '#185ABD'; }
-    else if (file.type === 'pdf') { document.body.classList.add('mode-pdf'); statusHex = '#991B1B'; }
-    else { document.body.classList.add('mode-ppt'); statusHex = '#B73818'; }
+    else if (file.type === 'word') { document.body.classList.add('mode-word'); statusHex = '#0D9488'; }
+    else if (file.type === 'pdf') { document.body.classList.add('mode-pdf'); statusHex = '#7E22CE'; }
+    else { document.body.classList.add('mode-ppt'); statusHex = '#B45309'; }
 
     if (uiTheme === 'dark') statusHex = '#14171D';
     else if (uiTheme === 'light') statusHex = '#EAECEF';
@@ -296,13 +305,16 @@
             ${window.icon('ai', 15)} Test Connection (Kiểm tra kết nối)
           </button>
           <button type="button" class="btn btn-danger" id="ai-cancel-btn" style="display:none;">Hủy yêu cầu</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="ai-reopen-onb" style="margin-left:auto;">Mở lại màn hình Chào mừng</button>
         </div>
 
         <div id="ai-test-result" style="display:none;"></div>
       `,
       confirmText: 'Lưu cấu hình Gemini',
-      onOpen: (box) => {
+      onOpen: (box, closeModal) => {
         const keyInp = box.querySelector('#ai-cfg-key');
+        const reopenOnbBtn = box.querySelector('#ai-reopen-onb');
+        if (reopenOnbBtn) reopenOnbBtn.onclick = () => { if (closeModal) closeModal(); openOnboardingModal(true); };
         const urlInp = box.querySelector('#ai-cfg-url');
         const modInp = box.querySelector('#ai-cfg-model');
         const modSel = box.querySelector('#ai-cfg-model-select');
@@ -448,6 +460,8 @@
       { label: 'Bật / Tắt chế độ Chia đôi màn hình (Split View)', group: 'Workspace', icon: 'split', shortcut: 'Ctrl+\\', keywords: 'chia doi split song song', act: () => toggleSplitView() },
       { label: 'Đổi vị trí 2 khung Trái ⇄ Phải trong Split View', group: 'Workspace', icon: 'swap', keywords: 'swap doi ben', act: () => swapSplitPanes() },
       { label: 'Cài đặt Gemini API (API Key, Model, Test Connection)', group: 'Gemini AI', icon: 'ai', shortcut: 'Ctrl+,', keywords: 'gemini api key settings cau hinh model', act: () => openAiSettingsModal() },
+      { label: 'Bật / Tắt chế độ Tablet Touch Mode (chạm tay 44px)', group: 'Giao diện', icon: 'touchMode', keywords: 'touch tablet mode cham tay 44px', act: () => toggleTabletTouchMode() },
+      { label: 'Mở màn hình Chào mừng / Cài đặt nhanh (Onboarding)', group: 'Gemini AI', icon: 'aiBadge', keywords: 'onboarding chao mung welcome setup', act: () => openOnboardingModal(true) },
       { label: 'Bật / Tắt Lớp chú thích Bút Lenovo (Stylus Ink)', group: 'Bút Lenovo', icon: 'stylus', shortcut: 'Alt+I', keywords: 'pen stylus ink but lenovo ve chu thich', act: () => toggleInkLayer() },
       { label: 'Mở liên kết (Google Docs / Slides / Drive / PDF)', group: 'Tệp', icon: 'cloudLink', keywords: 'url link google docs drive mo lien ket', act: () => window.OfficeFileDispatcher.openUrlModal() },
       { label: 'Đồng bộ nhanh danh sách tệp trong thư mục', group: 'Tệp', icon: 'sync', keywords: 'sync dong bo refresh', act: () => quickSyncWorkspace() },
@@ -493,6 +507,258 @@
     toast(Ink().toolConfig.enabled
       ? 'Đã bật Lớp chú thích Bút Lenovo (Bút vẽ nét mượt, ngón tay cuộn/zoom).'
       : 'Đã đóng thanh công cụ Bút Lenovo.');
+  }
+
+  /* ==================== TABLET TOUCH MODE & RIBBON OVERFLOW ==================== */
+  function closeRibbonOverflow() {
+    if (ribbonOverflowEl) { ribbonOverflowEl.remove(); ribbonOverflowEl = null; }
+    if (ribbonOverflowOutside) {
+      document.removeEventListener('pointerdown', ribbonOverflowOutside, true);
+      ribbonOverflowOutside = null;
+    }
+  }
+
+  function isTabletTouchMode() {
+    return tabletTouchMode;
+  }
+
+  function toggleTabletTouchMode(forceVal, opts = {}) {
+    tabletTouchMode = typeof forceVal === 'boolean' ? forceVal : !tabletTouchMode;
+    try { localStorage.setItem(LS_TOUCH_MODE_KEY, tabletTouchMode ? '1' : '0'); } catch (_) {}
+    document.body.classList.toggle('tablet-touch-mode', tabletTouchMode);
+    document.querySelectorAll('[data-touch-mode-toggle], #sb-touch-quick').forEach((btn) => {
+      btn.classList.toggle('active', tabletTouchMode);
+    });
+    closeRibbonOverflow();
+    if (typeof refreshSlideStages === 'function') refreshSlideStages();
+    if (!opts.silent) {
+      toast(tabletTouchMode
+        ? 'Đã bật Tablet Touch Mode (nút lớn 44px, giữ nguyên phím tắt Bluetooth).'
+        : 'Đã tắt Tablet Touch Mode (về giao diện chuẩn PC nhỏ gọn).');
+    }
+  }
+
+  function renderTouchModeRibbonBtn() {
+    return `<button type="button" class="ribbon-touch-btn ${tabletTouchMode ? 'active' : ''}" data-touch-mode-toggle title="Bật/tắt chế độ Tablet Touch Mode (nút lớn 44px cho chạm tay)">${window.icon('touchMode', 15)}<span>Touch</span></button>`;
+  }
+
+  function setupRibbonTouchOverflow(ribbonHost) {
+    if (!ribbonHost) return;
+    closeRibbonOverflow();
+    ribbonHost.querySelectorAll('[data-touch-mode-toggle]').forEach((btn) => {
+      btn.onpointerdown = (e) => e.preventDefault();
+      btn.onclick = () => toggleTabletTouchMode();
+    });
+    const bodyEl = ribbonHost.querySelector('.ribbon-body');
+    if (!bodyEl) return;
+
+    const seen = new Set();
+    const secondaryBtns = [];
+    bodyEl.querySelectorAll('[data-touch-secondary="1"]').forEach((node) => {
+      const list = node.tagName === 'BUTTON' ? [node] : Array.from(node.querySelectorAll('button'));
+      list.forEach((b) => {
+        if (!seen.has(b)) {
+          seen.add(b);
+          secondaryBtns.push(b);
+        }
+      });
+    });
+    if (!secondaryBtns.length) return;
+
+    const existingMore = bodyEl.querySelector('.ribbon-touch-more-group');
+    if (existingMore) existingMore.remove();
+
+    const moreGroup = document.createElement('div');
+    moreGroup.className = 'ribbon-group ribbon-touch-more-group';
+    moreGroup.innerHTML = `<div class="ribbon-group-content"><button type="button" class="rbtn-lg ribbon-touch-more-btn" data-ribbon-touch-more title="Xem các lệnh phụ đã thu gọn">${window.icon('more', 20)}<span>Thêm…</span></button></div><div class="ribbon-group-label">Mở rộng</div>`;
+    bodyEl.appendChild(moreGroup);
+
+    const moreBtn = moreGroup.querySelector('[data-ribbon-touch-more]');
+    moreBtn.onpointerdown = (e) => e.preventDefault();
+    moreBtn.onclick = () => {
+      if (ribbonOverflowEl) { closeRibbonOverflow(); return; }
+      const pop = document.createElement('div');
+      pop.className = 'ribbon-overflow-popover';
+      pop.id = 'ribbon-overflow-popover';
+      secondaryBtns.forEach((origBtn) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'ribbon-overflow-item' + (origBtn.classList.contains('active') ? ' active' : '');
+        item.disabled = !!origBtn.disabled;
+        let label = '';
+        if (origBtn.classList.contains('style-tile')) {
+          const stName = origBtn.querySelector('.st-name');
+          label = 'Kiểu: ' + ((stName && stName.textContent.trim()) || origBtn.textContent.replace(/\s+/g, ' ').trim());
+        } else {
+          const txt = origBtn.textContent.replace(/\s+/g, ' ').trim();
+          const ttl = (origBtn.getAttribute('title') || '').trim();
+          label = (!txt || txt.length <= 3) ? (ttl || txt || 'Lệnh') : txt;
+        }
+        const svg = origBtn.querySelector('svg');
+        if (svg) {
+          const cloned = svg.cloneNode(true);
+          cloned.setAttribute('width', '18');
+          cloned.setAttribute('height', '18');
+          cloned.style.flexShrink = '0';
+          item.appendChild(cloned);
+        }
+        const span = document.createElement('span');
+        span.textContent = label;
+        item.appendChild(span);
+        item.onpointerdown = (ev) => ev.preventDefault();
+        item.onclick = () => {
+          closeRibbonOverflow();
+          if (!origBtn.disabled) origBtn.click();
+        };
+        pop.appendChild(item);
+      });
+      document.body.appendChild(pop);
+      ribbonOverflowEl = pop;
+
+      const r = moreBtn.getBoundingClientRect();
+      const pw = Math.min(340, pop.offsetWidth || 260);
+      const ph = pop.offsetHeight || 280;
+      const left = Math.max(12, Math.min(window.innerWidth - pw - 12, r.right - pw));
+      const top = Math.max(12, Math.min(window.innerHeight - ph - 12, r.bottom + 6));
+      pop.style.left = left + 'px';
+      pop.style.top = top + 'px';
+
+      ribbonOverflowOutside = (ev) => {
+        if (ribbonOverflowEl && !ribbonOverflowEl.contains(ev.target) && !moreBtn.contains(ev.target)) {
+          closeRibbonOverflow();
+        }
+      };
+      setTimeout(() => {
+        if (ribbonOverflowOutside) document.addEventListener('pointerdown', ribbonOverflowOutside, true);
+      }, 30);
+    };
+  }
+
+  /* ==================== FIRST-LAUNCH ONBOARDING (GLASSMORPHISM BENTO) ==================== */
+  function openOnboardingModal(force = false) {
+    if (!force) {
+      try { if (localStorage.getItem(LS_ONBOARDING_KEY) === '1') return; } catch (_) {}
+    }
+    const old = document.getElementById('gehihi-onboarding-overlay');
+    if (old) old.remove();
+
+    const cfg = G().getConfig();
+    const bd = document.createElement('div');
+    bd.id = 'gehihi-onboarding-overlay';
+    bd.className = 'onb-backdrop';
+    bd.innerHTML = `
+      <div class="onb-card" role="dialog" aria-modal="true" aria-label="Chào mừng đến với Gehihi Office PC">
+        <div class="onb-head">
+          <img class="onb-logo" src="img/gehihi-logo.png" alt="Gehihi Office">
+          <div>
+            <h2>Chào mừng đến với Gehihi Office PC</h2>
+            <p>Bộ công cụ soạn thảo &amp; trình chiếu chuẩn máy tính cho Lenovo Xiaoxin Pad Pro 13 &amp; Bút Lenovo Pencil</p>
+          </div>
+        </div>
+        <div class="onb-bento-grid">
+          <div class="onb-bento-tile">
+            ${window.icon('wordBadge', 34)}
+            <strong>Gehihi Docs</strong>
+            <span>Soạn thảo A4, LaTeX, Mục lục tự động &amp; xuất .docx</span>
+          </div>
+          <div class="onb-bento-tile">
+            ${window.icon('pptBadge', 34)}
+            <strong>Gehihi Slides</strong>
+            <span>Smart Layout chống đè chữ, đường gióng xanh &amp; xuất .pptx</span>
+          </div>
+          <div class="onb-bento-tile">
+            ${window.icon('pdfBadge', 34)}
+            <strong>Gehihi PDF</strong>
+            <span>Đọc mượt, thu phóng sắc nét &amp; xuất PDF kèm mực</span>
+          </div>
+          <div class="onb-bento-tile">
+            ${window.icon('inkBadge', 34)}
+            <strong>Bút Lenovo &amp; Touch</strong>
+            <span>Chống chạm tay, chọn/di chuyển nét vẽ &amp; nút lớn 44px</span>
+          </div>
+        </div>
+        <div class="onb-ai-box">
+          <div class="onb-ai-head">
+            ${window.icon('aiBadge', 34)}
+            <div>
+              <strong>Kích hoạt Gehihi AI (Gemini Free Tier)</strong>
+              <span>Tùy chọn — có thể bỏ qua để làm việc Offline 100% ngay lập tức.</span>
+            </div>
+          </div>
+          <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
+            <input id="onb-api-key" type="password" value="${S().escHtml(cfg.apiKey || '')}" placeholder="Dán Gemini API Key (AIzaSy...) nếu có" style="flex:1;min-width:200px;height:36px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg-surface);color:var(--text);font-family:monospace;font-size:12.5px;">
+            <button type="button" class="btn btn-sm" id="onb-toggle-key" style="height:36px;">Hiện</button>
+            <button type="button" class="btn btn-sm" id="onb-test-key" style="height:36px;border-color:var(--accent);color:var(--accent);font-weight:600;">Kiểm tra</button>
+          </div>
+          <div style="font-size:11.5px;color:var(--text-secondary);">Lấy key miễn phí tại <b>aistudio.google.com/apikey</b> • Lưu cục bộ trên máy này, không chia sẻ ra ngoài.</div>
+          <div id="onb-status" style="display:none;"></div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;margin-top:2px;">
+            <input type="checkbox" id="onb-touch-mode" ${tabletTouchMode ? 'checked' : ''}>
+            <span>Bật sẵn <b>Tablet Touch Mode</b> (nút lớn 44px cho thao tác chạm tay, vẫn giữ đủ phím tắt Bluetooth)</span>
+          </label>
+        </div>
+        <div class="onb-foot">
+          <button type="button" class="btn" id="onb-skip-btn">Bỏ qua — Dùng Offline ngay</button>
+          <button type="button" class="btn btn-primary" id="onb-save-btn">Lưu &amp; Bắt đầu</button>
+        </div>
+      </div>`;
+    document.body.appendChild(bd);
+
+    const keyInp = bd.querySelector('#onb-api-key');
+    const toggleBtn = bd.querySelector('#onb-toggle-key');
+    const testBtn = bd.querySelector('#onb-test-key');
+    const statusBox = bd.querySelector('#onb-status');
+    const touchChk = bd.querySelector('#onb-touch-mode');
+
+    toggleBtn.onclick = () => {
+      const isPw = keyInp.type === 'password';
+      keyInp.type = isPw ? 'text' : 'password';
+      toggleBtn.textContent = isPw ? 'Ẩn' : 'Hiện';
+    };
+
+    testBtn.onclick = async () => {
+      const k = (keyInp.value || '').trim();
+      if (!k) {
+        statusBox.style.display = 'flex';
+        statusBox.className = 'ai-status-banner warn';
+        statusBox.textContent = 'Hãy dán Gemini API Key trước khi kiểm tra, hoặc bấm Bỏ qua để dùng Offline.';
+        return;
+      }
+      testBtn.disabled = true;
+      statusBox.style.display = 'flex';
+      statusBox.className = 'ai-status-banner loading';
+      statusBox.innerHTML = `<div style="display:flex;align-items:center;gap:8px;"><span class="ai-spinner"></span><span>Đang kiểm tra kết nối Gemini API...</span></div>`;
+      try {
+        const res = await G().testConnection({ apiKey: k });
+        statusBox.className = 'ai-status-banner ok';
+        statusBox.innerHTML = `<span>✓ Kết nối thành công (${S().escHtml(res.model)} • ${res.latencyMs}ms).</span>`;
+      } catch (err) {
+        statusBox.className = 'ai-status-banner ' + (err && err.code === 'RATE_LIMIT_429' ? 'warn' : 'err');
+        statusBox.textContent = (err && (err.userMessage || err.message)) || 'Không thể kết nối tới Gemini API.';
+      } finally {
+        testBtn.disabled = false;
+      }
+    };
+
+    const finishOnboarding = (saveKey) => {
+      if (saveKey) {
+        const trimmed = (keyInp.value || '').trim();
+        if (trimmed) G().saveConfig({ apiKey: trimmed });
+      }
+      if (touchChk && touchChk.checked !== tabletTouchMode) {
+        toggleTabletTouchMode(touchChk.checked, { silent: true });
+      }
+      try { localStorage.setItem(LS_ONBOARDING_KEY, '1'); } catch (_) {}
+      bd.remove();
+      renderTitlebar(activeFile());
+      renderStatusbar(activeFile());
+      if (saveKey && (keyInp.value || '').trim()) {
+        toast('Đã lưu cài đặt nhanh & kích hoạt Gehihi AI.');
+      }
+    };
+
+    bd.querySelector('#onb-skip-btn').onclick = () => finishOnboarding(false);
+    bd.querySelector('#onb-save-btn').onclick = () => finishOnboarding(true);
   }
 
   /* ==================== TITLEBAR & STATUSBAR ==================== */
@@ -627,7 +893,7 @@
   function openShortcutsModal() {
     const row = (label, keys) => `<div class="kbd-row"><span>${label}</span><span class="kbd-keys">${keys.map((k) => `<span class="kbd-key">${k}</span>`).join('')}</span></div>`;
     showModal({
-      title: 'Phím tắt Bàn phím & Chuột PC (Gehihi Office PC v7.1)',
+      title: 'Phím tắt Bàn phím & Chuột PC (Gehihi Office PC v7.2)',
       wide: true,
       hideConfirm: true,
       cancelText: 'Đóng',
@@ -650,7 +916,7 @@
           ${row('Dán ảnh trực tiếp từ Clipboard', ['Ctrl', 'V'])}
         </div>
         <div class="kbd-section">
-          <h4>Soạn thảo Gehihi Docs (Chuẩn Word)</h4>
+          <h4>Soạn thảo Gehihi Docs</h4>
           ${row('Đậm / Nghiêng / Gạch chân / Gạch ngang', ['Ctrl', 'B / I / U / Shift+X'])}
           ${row('Căn Trái / Giữa / Phải / Đều 2 bên', ['Ctrl', 'L / E / R / J'])}
           ${row('Tăng / Giảm cỡ chữ', ['Ctrl', '] / ['])}
@@ -662,7 +928,7 @@
           ${row('Mở liên kết / Chọn đoạn ở lề trái', ['Ctrl+Click', 'Click lề trái'])}
         </div>
         <div class="kbd-section">
-          <h4>Trình chiếu Gehihi Slides (Chuẩn PowerPoint)</h4>
+          <h4>Trình chiếu Gehihi Slides</h4>
           ${row('Chọn nhiều đối tượng', ['Shift+Click', 'Kéo khung'])}
           ${row('Nhân bản nhanh khi kéo', ['Alt', 'Kéo chuột'])}
           ${row('Giữ tỉ lệ khi kéo góc', ['Shift', 'Kéo góc'])}
@@ -682,7 +948,7 @@
     const isSplit = !!(ws.splitView && ws.splitView.enabled && leftFile());
 
     bar.innerHTML = `
-      <div class="app-brand" id="tb-brand" title="Gehihi Office PC v7.1 — 13-inch Tablet Workstation">
+      <div class="app-brand" id="tb-brand" title="Gehihi Office PC v7.2 — 13-inch Tablet Workstation">
         ${window.icon('hub', 22)}<span>Gehihi Office</span>
       </div>
       <div class="qat">
@@ -792,11 +1058,13 @@
       const cnt = ws.files.filter((f) => !f.isTrashed).length;
       const fld = ws.folders.filter((f) => !f.isTrashed).length;
       sb.innerHTML = `
-        <div class="status-left"><span>Gehihi Office PC v7.1</span><span>•</span><span>${fld} thư mục, ${cnt} tệp</span></div>
+        <div class="status-left"><span>Gehihi Office PC v7.2</span><span>•</span><span>${fld} thư mục, ${cnt} tệp</span></div>
         <div class="status-right">
+          <button class="status-btn ${tabletTouchMode ? 'active' : ''}" id="sb-touch-quick" title="Bật/tắt Tablet Touch Mode (nút lớn 44px)">${window.icon('touchMode', 13)} Touch Mode</button>
           <button class="status-btn" id="sb-kbd-help" title="Bảng phím tắt PC (Ctrl+/)">${window.icon('keyboard', 13)} Phím tắt</button>
           <button class="status-btn" id="sb-theme-quick">${window.icon('theme', 12)} Giao diện</button>
         </div>`;
+      sb.querySelector('#sb-touch-quick').onclick = () => toggleTabletTouchMode();
       sb.querySelector('#sb-kbd-help').onclick = openShortcutsModal;
       sb.querySelector('#sb-theme-quick').onclick = promptThemePicker;
       return;
@@ -1159,7 +1427,7 @@
         <div class="bs-card" style="font-size:13px;line-height:1.9;">
           <div><strong>Ngày tạo:</strong> ${S().formatDate(file.createdAt)}</div>
           <div><strong>Sửa gần nhất:</strong> ${S().formatDate(file.updatedAt)}</div>
-          <div><strong>Phiên bản:</strong> Gehihi Office PC v7.1.0 — 13-inch Tablet Workstation (Bàn phím &amp; Chuột chuẩn PC, Clipboard toàn diện, Zoom 25%–300%, xuất DOCX/PPTX/PDF &amp; Bút Lenovo)</div>
+          <div><strong>Phiên bản:</strong> Gehihi Office PC v7.2.0 — 13-inch Tablet Workstation (Bút Lenovo Select/Move &amp; Palm Rejection, Slides Smart Layout &amp; đường gióng xanh, Tablet Touch Mode 44px, Glassmorphism Bento &amp; Onboarding)</div>
         </div>`;
     } else if (backstageTab === 'export' && file) {
       const shareExt = file.type === 'word' ? '.docx' : file.type === 'ppt' ? '.pptx' : '.pdf';
@@ -1864,6 +2132,9 @@
       }
     }
     if (e.key === 'Escape') {
+      if (ribbonOverflowEl) { closeRibbonOverflow(); return; }
+      const onb = document.getElementById('gehihi-onboarding-overlay');
+      if (onb) { try { localStorage.setItem(LS_ONBOARDING_KEY, '1'); } catch (_) {} onb.remove(); return; }
       if (zoomPopoverEl) { closeZoomPopover(); return; }
       if (window.OfficeClipboard && window.OfficeClipboard.isDrawerOpen()) { window.OfficeClipboard.closeHistoryDrawer(); return; }
       if (window.OfficeClipboard) window.OfficeClipboard.hidePasteOptionsPill();
@@ -1904,6 +2175,9 @@
   });
 
   window.__handleAndroidBack = function () {
+    if (ribbonOverflowEl) { closeRibbonOverflow(); return 'handled'; }
+    const onb = document.getElementById('gehihi-onboarding-overlay');
+    if (onb) { try { localStorage.setItem(LS_ONBOARDING_KEY, '1'); } catch (_) {} onb.remove(); return 'handled'; }
     if (zoomPopoverEl) { closeZoomPopover(); return 'handled'; }
     if (window.OfficeClipboard && window.OfficeClipboard.isDrawerOpen()) { window.OfficeClipboard.closeHistoryDrawer(); return 'handled'; }
     if (window.OfficeClipboard) window.OfficeClipboard.hidePasteOptionsPill();
@@ -1926,6 +2200,8 @@
   window.OfficeApp = {
     render, scheduleSave, flushSave, toast, setUiTheme, toggleFocusMode,
     toggleSplitView, focusSplitPane, swapSplitPanes, toggleInkLayer,
+    isTabletTouchMode, toggleTabletTouchMode, renderTouchModeRibbonBtn, setupRibbonTouchOverflow,
+    openOnboardingModal,
     openAiSettingsModal, getAvailableDocsForAi,
     openClipboardHistory, openShortcutsModal, applyZoom, fitActiveEditor, showZoomHud,
     openBackstage, closeBackstage, openFile, closeTab, createFromTemplate,
@@ -1939,4 +2215,5 @@
   };
 
   render();
+  openOnboardingModal(false);
 })();

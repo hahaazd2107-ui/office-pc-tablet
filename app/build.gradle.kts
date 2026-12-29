@@ -12,8 +12,8 @@ android {
         applicationId = "com.pcoffice.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "7.1.0"
+        versionCode = 11
+        versionName = "7.2.0"
     }
 
     signingConfigs {

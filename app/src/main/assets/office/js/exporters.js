@@ -708,17 +708,17 @@
   }
   const FORMATS = {
     word: [
-      ['docx', 'Word (.docx)', 'Chuẩn OOXML mở trên Word & WPS', 'wordBadge'],
+      ['docx', 'Gehihi Docs (.docx)', 'Chuẩn OOXML mở trên mọi bộ Office', 'wordBadge'],
       ['pdf', 'PDF / In', 'Lưu PDF kèm chú thích Bút Lenovo', 'pdf'],
       ['odt', 'OpenDocument (.odt)', 'LibreOffice & Google Docs', 'wordBadge'],
       ['rtf', 'Rich Text (.rtf)', 'Tương thích mọi trình soạn thảo', 'pageMode'],
       ['md', 'Markdown (.md)', 'GitHub, Notion & Obsidian', 'pageMode'],
       ['html', 'Trang web (.html)', 'Giữ bảng, ảnh & công thức LaTeX', 'webMode'],
       ['txt', 'Văn bản (.txt)', 'Chỉ lấy chữ thuần UTF-8', 'pageMode'],
-      ['doc', 'Word cũ (.doc)', 'Tương thích bản Word cũ', 'wordBadge']
+      ['doc', 'Tài liệu cũ (.doc)', 'Tương thích bản tài liệu cũ', 'wordBadge']
     ],
     ppt: [
-      ['pptx', 'PowerPoint (.pptx)', 'Chuẩn OOXML mở trên PowerPoint & WPS', 'pptBadge'],
+      ['pptx', 'Gehihi Slides (.pptx)', 'Chuẩn OOXML mở trên mọi bộ Office', 'pptBadge'],
       ['pdf', 'PDF / In', 'Lưu PDF toàn bộ các slide', 'pdf'],
       ['pngSingle', 'Ảnh slide hiện tại (.png)', 'Xuất nét cao 1.5x cho 1 slide', 'pptBadge'],
       ['png', 'Tất cả slide (.zip PNG)', 'Mỗi slide thành một ảnh PNG', 'pptBadge'],

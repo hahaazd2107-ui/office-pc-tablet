@@ -2602,11 +2602,11 @@
                 <button class="rbtn-sm" data-w-cmd="underline" title="Gạch chân"><u>U</u></button>
                 <button class="rbtn-sm split-chev" data-w-ustyle="1" title="Kiểu gạch chân">▾</button>
               </div>
-              <button class="rbtn-sm" data-w-cmd="strikeThrough" title="Gạch ngang"><s>S</s></button>
-              <button class="rbtn-sm" data-w-cmd="subscript" title="Chỉ số dưới (H₂O)">X<sub>2</sub></button>
-              <button class="rbtn-sm" data-w-cmd="superscript" title="Chỉ số trên (x²)">X<sup>2</sup></button>
-              <button class="rbtn-sm" data-w-wordart="1" title="Hiệu ứng chữ WordArt">${window.icon('wordArt', 15)}</button>
-              <button class="rbtn-sm" data-w-kerning="1" title="Khoảng cách ký tự (Kerning)"><b>AV▾</b></button>
+              <button class="rbtn-sm" data-w-cmd="strikeThrough" data-touch-secondary="1" title="Gạch ngang"><s>S</s></button>
+              <button class="rbtn-sm" data-w-cmd="subscript" data-touch-secondary="1" title="Chỉ số dưới (H₂O)">X<sub>2</sub></button>
+              <button class="rbtn-sm" data-w-cmd="superscript" data-touch-secondary="1" title="Chỉ số trên (x²)">X<sup>2</sup></button>
+              <button class="rbtn-sm" data-w-wordart="1" data-touch-secondary="1" title="Hiệu ứng chữ WordArt">${window.icon('wordArt', 15)}</button>
+              <button class="rbtn-sm" data-w-kerning="1" data-touch-secondary="1" title="Khoảng cách ký tự (Kerning)"><b>AV▾</b></button>
               <button class="rcolor-btn" data-w-forecolor title="Màu chữ"><b style="font-size:13px;">A</b><span class="rcolor-bar" style="background:${st.textColor}"></span></button>
               <button class="rcolor-btn" data-w-hilite title="Tô sáng"><span style="font-size:11px;font-weight:700;background:${st.highlightColor};color:#111;padding:0 2px;">ab</span><span class="rcolor-bar" style="background:${st.highlightColor}"></span></button>
             </div>
@@ -2627,7 +2627,7 @@
               <button class="rbtn-sm" data-w-act="checklist" title="Danh sách tick">${window.icon('checkList', 14)}</button>
               <button class="rbtn-sm" data-w-cmd="outdent" title="Giảm lề">${window.icon('outdent', 14)}</button>
               <button class="rbtn-sm" data-w-cmd="indent" title="Tăng lề">${window.icon('indent', 14)}</button>
-              <button class="rbtn-sm" data-w-act="sortAZ" title="Sắp xếp A→Z">${window.icon('sortAZ', 15)}</button>
+              <button class="rbtn-sm" data-w-act="sortAZ" data-touch-secondary="1" title="Sắp xếp A→Z">${window.icon('sortAZ', 15)}</button>
               <button class="rbtn-sm" data-w-spmenu="1" title="Giãn dòng &amp; Khoảng cách trước/sau đoạn">↕ Giãn▾</button>
             </div>
             <div class="ribbon-row">
@@ -2635,28 +2635,28 @@
               <button class="rbtn-sm" data-w-cmd="justifyCenter" title="Căn giữa (Ctrl+E)">${window.icon('alignC', 14)}</button>
               <button class="rbtn-sm" data-w-cmd="justifyRight" title="Căn phải (Ctrl+R)">${window.icon('alignR', 14)}</button>
               <button class="rbtn-sm" data-w-cmd="justifyFull" title="Căn đều 2 bên (Ctrl+J)">${window.icon('alignJ', 14)}</button>
-              <button class="rbtn-sm" data-w-act="distribute" title="Căn giãn đều dòng">${window.icon('distribute', 14)}</button>
+              <button class="rbtn-sm" data-w-act="distribute" data-touch-secondary="1" title="Căn giãn đều dòng">${window.icon('distribute', 14)}</button>
               <button class="rbtn-sm" data-w-indentmenu="1" title="Thụt đầu dòng, Thụt treo (Hanging Indent)">⇥ Lề▾</button>
-              <button class="rbtn-sm" data-w-pborder="1" title="Khung viền &amp; Nền đoạn văn">${window.icon('paraBorder', 14)}</button>
+              <button class="rbtn-sm" data-w-pborder="1" data-touch-secondary="1" title="Khung viền &amp; Nền đoạn văn">${window.icon('paraBorder', 14)}</button>
             </div>
           </div>
           <div class="ribbon-group-label">Đoạn văn &amp; Căn lề</div>
         </div>
-        <div class="ribbon-group">
+        <div class="ribbon-group" data-touch-secondary="1">
           <div class="ribbon-group-content styles-gallery ribbon-scroll-strip" style="max-width:340px;">
             <button class="style-tile" data-w-style="normal"><span class="st-preview" style="font-size:12px;">AaBb</span><span class="st-name">Normal</span></button>
             <button class="style-tile" data-w-style="noSpacing"><span class="st-preview" style="font-size:11.5px;letter-spacing:-0.3px;">AaBb</span><span class="st-name">Không giãn</span></button>
             <button class="style-tile" data-w-style="title"><span class="st-preview" style="font-size:14.5px;font-weight:800;color:#0F172A;">AaBb</span><span class="st-name">Tiêu đề lớn</span></button>
             <button class="style-tile" data-w-style="subtitle"><span class="st-preview" style="font-size:12px;color:#475569;">AaBb</span><span class="st-name">Phụ đề</span></button>
-            <button class="style-tile" data-w-style="h1"><span class="st-preview" style="font-size:13.5px;font-weight:700;color:#185ABD;">AaBb</span><span class="st-name">Heading 1</span></button>
-            <button class="style-tile" data-w-style="h2"><span class="st-preview" style="font-size:12.5px;font-weight:700;color:#2B7CD3;">AaBb</span><span class="st-name">Heading 2</span></button>
+            <button class="style-tile" data-w-style="h1"><span class="st-preview" style="font-size:13.5px;font-weight:700;color:#0D9488;">AaBb</span><span class="st-name">Heading 1</span></button>
+            <button class="style-tile" data-w-style="h2"><span class="st-preview" style="font-size:12.5px;font-weight:700;color:#0F766E;">AaBb</span><span class="st-name">Heading 2</span></button>
             <button class="style-tile" data-w-style="h3"><span class="st-preview" style="font-size:11.5px;font-weight:700;">AaBb</span><span class="st-name">Heading 3</span></button>
             <button class="style-tile" data-w-style="quote"><span class="st-preview" style="font-size:11px;font-style:italic;color:#64748B;">"AaBb"</span><span class="st-name">Trích dẫn</span></button>
             <button class="style-tile" data-w-style="code"><span class="st-preview" style="font-size:10.5px;font-family:'JetBrains Mono',monospace;">&lt;code&gt;</span><span class="st-name">Khối Code</span></button>
           </div>
           <div class="ribbon-group-label">Kiểu văn bản</div>
         </div>
-        <div class="ribbon-group">
+        <div class="ribbon-group" data-touch-secondary="1">
           <div class="ribbon-group-content">
             <button class="rbtn-lg ${st.showFind ? 'active' : ''}" data-w-act="toggleFind">${window.icon('replace', 19)}<span>Tìm &amp;<br>Thay thế</span></button>
           </div>
@@ -2667,26 +2667,26 @@
         <div class="ribbon-group"><div class="ribbon-group-content">
           <button class="rbtn-lg" data-w-act="coverPage" style="color:var(--accent);">${window.icon('cover', 20)}<span>Trang bìa<br>(4 mẫu)</span></button>
           <button class="rbtn-lg" data-w-act="pageBreak">${window.icon('pageBreak', 20)}<span>Ngắt trang</span></button>
-          <button class="rbtn-lg" data-w-act="dropCap">${window.icon('dropCap', 20)}<span>Drop Cap<br>Chữ lớn</span></button>
+          <button class="rbtn-lg" data-w-act="dropCap" data-touch-secondary="1">${window.icon('dropCap', 20)}<span>Drop Cap<br>Chữ lớn</span></button>
         </div><div class="ribbon-group-label">Trang &amp; Báo chí</div></div>
         <div class="ribbon-group"><div class="ribbon-group-content">
           <button class="rbtn-lg" data-w-act="insertLatex" style="color:var(--accent);">${window.icon('latex', 22)}<span>LaTeX /<br>KaTeX</span></button>
-          <button class="rbtn-lg" data-w-act="insertSymbol">${window.icon('symbol', 19)}<span>Ký tự<br>đặc biệt</span></button>
+          <button class="rbtn-lg" data-w-act="insertSymbol" data-touch-secondary="1">${window.icon('symbol', 19)}<span>Ký tự<br>đặc biệt</span></button>
           <button class="rbtn-lg" data-w-act="insertQr">${window.icon('qr', 20)}<span>Mã QR<br>Offline</span></button>
         </div><div class="ribbon-group-label">Toán học &amp; Mã</div></div>
         <div class="ribbon-group"><div class="ribbon-group-content">
           <button class="rbtn-lg" data-w-act="insertTable">${window.icon('table', 20)}<span>Bảng biểu</span></button>
           <button class="rbtn-lg" data-w-act="insertShape">${window.icon('shape', 20)}<span>Hình khối<br>(49 mẫu)</span></button>
-          <button class="rbtn-lg" data-w-act="insertCallout">${window.icon('calloutIcon', 20)}<span>Hộp ghi chú<br>(5 kiểu)</span></button>
-          <button class="rbtn-lg" data-w-act="insertDivStamp">${window.icon('stamp', 20)}<span>Dấu &amp;<br>Kẻ trang trí</span></button>
+          <button class="rbtn-lg" data-w-act="insertCallout" data-touch-secondary="1">${window.icon('calloutIcon', 20)}<span>Hộp ghi chú<br>(5 kiểu)</span></button>
+          <button class="rbtn-lg" data-w-act="insertDivStamp" data-touch-secondary="1">${window.icon('stamp', 20)}<span>Dấu &amp;<br>Kẻ trang trí</span></button>
         </div><div class="ribbon-group-label">Khối, Hộp &amp; Con dấu</div></div>
         <div class="ribbon-group"><div class="ribbon-group-content">
           <button class="rbtn-lg" data-w-act="insertImage">${window.icon('image', 20)}<span>Hình ảnh<br>SVG/PNG</span></button>
           <button class="rbtn-lg" data-w-act="insertChart">${window.icon('chart', 20)}<span>Biểu đồ</span></button>
           <button class="rbtn-lg" data-w-act="drawPad">${window.icon('pen', 20)}<span>Ký tên<br>Bút Lenovo</span></button>
-          <button class="rbtn-lg" data-w-act="insertLink">${window.icon('link', 19)}<span>Liên kết</span></button>
-          <button class="rbtn-lg" data-w-act="insertDate">${window.icon('calendar', 19)}<span>Ngày giờ</span></button>
-          <button class="rbtn-lg" data-w-act="editHF">${window.icon('header', 19)}<span>Đầu/Chân</span></button>
+          <button class="rbtn-lg" data-w-act="insertLink" data-touch-secondary="1">${window.icon('link', 19)}<span>Liên kết</span></button>
+          <button class="rbtn-lg" data-w-act="insertDate" data-touch-secondary="1">${window.icon('calendar', 19)}<span>Ngày giờ</span></button>
+          <button class="rbtn-lg" data-w-act="editHF" data-touch-secondary="1">${window.icon('header', 19)}<span>Đầu/Chân</span></button>
         </div><div class="ribbon-group-label">Minh họa &amp; Tiện ích</div></div>`;
     } else if (st.activeTab === 'layout') {
       body = `
@@ -2728,11 +2728,11 @@
               <option value="double" ${wd.pageBorder === 'double' ? 'selected' : ''}>Viền kép</option>
               <option value="art" ${wd.pageBorder === 'art' ? 'selected' : ''}>Khung vàng</option>
             </select>
-            <button class="rbtn-sm" data-w-act="watermark">${window.icon('watermark', 13)} Watermark</button>
+            <button class="rbtn-sm" data-w-act="watermark" data-touch-secondary="1">${window.icon('watermark', 13)} Watermark</button>
           </div>
           <div class="ribbon-row paper-swatch-row">
             ${PAPER_COLORS.map((pc) => `<button type="button" class="paper-swatch-btn ${(wd.pageColor || '#FFFFFF').toUpperCase() === pc.hex ? 'active' : ''}" data-w-pcol="${pc.hex}" style="background:${pc.hex};">${pc.label}</button>`).join('')}
-            <button class="rbtn-sm" data-w-pagecolor title="Chọn màu giấy khác">…</button>
+            <button class="rbtn-sm" data-w-pagecolor data-touch-secondary="1" title="Chọn màu giấy khác">…</button>
           </div>
         </div><div class="ribbon-group-label">Viền, Màu giấy &amp; Watermark</div></div>`;
     } else if (st.activeTab === 'review') {
@@ -2745,14 +2745,14 @@
           <button class="rbtn-lg" data-w-ai="grammar">${window.icon('ai', 19)}<span>AI Sửa<br>chính tả</span></button>
           <button class="rbtn-lg" data-w-ai="translate">${window.icon('ai', 19)}<span>AI Dịch<br>Anh↔Việt</span></button>
           <button class="rbtn-lg" data-w-ai="latex">${window.icon('latex', 20)}<span>AI Chuyển<br>LaTeX</span></button>
-        </div><div class="ribbon-group-label">Trợ lý Gemini AI</div></div>
+        </div><div class="ribbon-group-label">Trợ lý Gehihi AI</div></div>
         <div class="ribbon-group"><div class="ribbon-group-content">
           <button class="rbtn-lg" data-w-act="autoToc">${window.icon('toc', 20)}<span>Mục lục<br>tự động</span></button>
           <button class="rbtn-lg" data-w-act="insertFootnote">${window.icon('footnote', 20)}<span>Chú thích<br>chân (${fnCnt})</span></button>
           <button class="rbtn-lg" data-w-act="addComment">${window.icon('comment', 20)}<span>Thêm<br>bình luận</span></button>
           <button class="rbtn-lg ${st.showComments ? 'active' : ''}" data-w-act="toggleComments">${window.icon('panelRight', 19)}<span>Ghi chú<br>(${cCnt})</span></button>
         </div><div class="ribbon-group-label">Tham khảo &amp; Bình luận</div></div>
-        <div class="ribbon-group"><div class="ribbon-group-content">
+        <div class="ribbon-group" data-touch-secondary="1"><div class="ribbon-group-content">
           <button class="rbtn-lg ${st.showTts ? 'active' : ''}" data-w-act="toggleTts">${window.icon('speaker', 20)}<span>Đọc thành<br>tiếng</span></button>
           <button class="rbtn-lg" data-w-act="versions">${window.icon('history', 20)}<span>Lịch sử<br>phiên bản</span></button>
           <button class="rbtn-lg" data-w-act="wordStats">${window.icon('info', 20)}<span>Thống kê</span></button>
@@ -2778,7 +2778,7 @@
           <label class="ribbon-check-item"><input type="checkbox" data-w-chk="gridlines" ${st.showGridlines ? 'checked' : ''}> Đường lưới (Gridlines)</label>
           <label class="ribbon-check-item"><input type="checkbox" data-w-chk="nav" ${st.showOutline ? 'checked' : ''}> Thanh điều hướng</label>
         </div><div class="ribbon-group-label">Hiện / Ẩn</div></div>
-        <div class="ribbon-group"><div class="ribbon-group-content">
+        <div class="ribbon-group" data-touch-secondary="1"><div class="ribbon-group-content">
           <button class="rbtn-lg ${st.viewMode === 'page' ? 'active' : ''}" data-w-view="page">${window.icon('pageMode', 19)}<span>Trang in</span></button>
           <button class="rbtn-lg ${st.viewMode === 'web' ? 'active' : ''}" data-w-view="web">${window.icon('webMode', 19)}<span>Web</span></button>
           <button class="rbtn-lg ${st.viewMode === 'read' ? 'active' : ''}" data-w-view="read">${window.icon('readMode', 19)}<span>Đọc sách</span></button>
@@ -2786,7 +2786,7 @@
         <div class="ribbon-group"><div class="ribbon-group-content">
           <button class="rbtn-lg" data-w-act="exportDocx">${window.icon('wordBadge', 19)}<span>Xuất<br>.docx</span></button>
           <button class="rbtn-lg" data-w-act="exportMore">${window.icon('export', 19)}<span>Định dạng<br>khác…</span></button>
-          <button class="rbtn-lg" data-w-act="exportDoc">${window.icon('export', 19)}<span>Xuất<br>(.doc)</span></button>
+          <button class="rbtn-lg" data-w-act="exportDoc" data-touch-secondary="1">${window.icon('export', 19)}<span>Xuất<br>(.doc)</span></button>
           <button class="rbtn-lg" data-w-act="exportPdf">${window.icon('pdf', 19)}<span>Xuất PDF</span></button>
         </div><div class="ribbon-group-label">Xuất tệp</div></div>`;
     } else if (st.activeTab === 'table') {
@@ -2832,6 +2832,7 @@
           ${tabs.map((t) => `<button class="ribbon-tab ${st.activeTab === t.id ? 'active' : ''}" data-w-tab="${t.id}">${t.label}</button>`).join('')}
           <button class="ribbon-tab contextual ${st.activeTab === 'table' ? 'active' : ''}" data-w-tab="table" style="display:${st.inTable ? 'inline-flex' : 'none'}">Thiết kế Bảng</button>
           <div class="ribbon-tab-spacer"></div>
+          ${A().renderTouchModeRibbonBtn ? A().renderTouchModeRibbonBtn() : ''}
           <button class="ribbon-collapse-btn" data-w-ribbon-toggle title="Thu gọn / Mở rộng Ribbon">${window.icon(st.ribbonCollapsed ? 'chevronDown' : 'chevronUp', 16)}</button>
         </div>
         <div class="ribbon-body ${st.ribbonCollapsed ? 'collapsed' : ''}">${body}</div>
@@ -3127,6 +3128,7 @@
         A().render();
       };
     });
+    if (A().setupRibbonTouchOverflow) A().setupRibbonTouchOverflow(ribbonHost);
   }
 
   function renderRuler(file) {
@@ -4254,9 +4256,9 @@
       { label: 'Bật / Tắt Thanh điều hướng (Outline)', group: 'Docs', icon: 'outline', shortcut: 'Ctrl+Shift+O', keywords: 'outline muc luc', act: () => runAction('toggleOutline', file, mountEl) },
       { label: 'Chèn bảng biểu mới', group: 'Docs', icon: 'table', keywords: 'table bang', act: () => runAction('insertTable', file, mountEl) },
       { label: 'Tìm kiếm & Thay thế văn bản', group: 'Docs', icon: 'replace', shortcut: 'Ctrl+F', keywords: 'find replace tim', act: () => runAction('toggleFind', file, mountEl) },
-      { label: 'Xuất Word (.docx)', group: 'Xuất tệp', icon: 'wordBadge', keywords: 'export docx word xuat', act: () => window.OfficeExport.exportAs(file, 'docx') },
+      { label: 'Xuất Gehihi Docs (.docx)', group: 'Xuất tệp', icon: 'wordBadge', keywords: 'export docx word gehihi xuat', act: () => window.OfficeExport.exportAs(file, 'docx') },
       { label: 'Xuất sang định dạng khác (ODT, RTF, MD, HTML, TXT)', group: 'Xuất tệp', icon: 'export', keywords: 'export odt rtf md markdown', act: () => window.OfficeExport.openExportDialog(file) },
-      { label: 'Xuất tệp Microsoft Word (.doc)', group: 'Xuất tệp', icon: 'wordBadge', keywords: 'export doc word', act: () => runAction('exportDoc', file, mountEl) }
+      { label: 'Xuất tệp tương thích (.doc)', group: 'Xuất tệp', icon: 'wordBadge', keywords: 'export doc word tuong thich', act: () => runAction('exportDoc', file, mountEl) }
     ];
   }
 

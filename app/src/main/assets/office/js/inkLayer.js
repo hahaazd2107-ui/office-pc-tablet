@@ -8,13 +8,15 @@
    - Continuous 60fps 2-finger pinch-to-zoom & simultaneous pan with anchor locking
    ============================================================================ */
 (function () {
-  const INK_COLORS = ['#DC2626', '#185ABD', '#0F172A', '#0F766E', '#7C3AED', '#F59E0B'];
+  const INK_COLORS = ['#DC2626', '#4F46E5', '#0D9488', '#D97706', '#7E22CE', '#0F172A'];
   const MAX_CANVAS_SIDE = 4096;
   const MAX_CANVAS_AREA = 12000000;
+  const PALM_GRACE_MS = 320;
 
   const toolConfig = {
     enabled: false,       // Whether Ink Annotation bar & Lenovo Pencil capture are active
-    tool: 'pen',          // 'pen' | 'highlighter' | 'eraser'
+    tool: 'pen',          // 'pen' | 'highlighter' | 'eraser' | 'select'
+    drawSubTool: 'pen',   // Remembers last drawing tool ('pen' | 'highlighter')
     color: '#DC2626',
     width: 3.5,
     allowMouse: false,    // Optional mouse-draw toggle for desktop mouse / testing
@@ -22,7 +24,75 @@
   };
 
   const activeSurfaces = new Set();
+  const surfaceControllers = new Set();
   const globalActivePens = new Set(); // Track active pen pointers across surfaces for palm rejection
+  let lastPenActivityAt = 0;
+
+  function isPalmBlocked() {
+    return globalActivePens.size > 0 || (Date.now() - lastPenActivityAt) < PALM_GRACE_MS;
+  }
+
+  function getStrokeBounds(st) {
+    const pts = (st && st.points) || [];
+    if (!pts.length) return null;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const px = pts[i][0], py = pts[i][1];
+      if (px < minX) minX = px;
+      if (py < minY) minY = py;
+      if (px > maxX) maxX = px;
+      if (py > maxY) maxY = py;
+    }
+    const pad = Math.max(5, (st.width || 3.5) * (st.tool === 'highlighter' ? 1.8 : 0.65));
+    return { minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad };
+  }
+
+  function getSelectionBounds(list, idxSet) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    idxSet.forEach((idx) => {
+      const b = getStrokeBounds(list[idx]);
+      if (!b) return;
+      if (b.minX < minX) minX = b.minX;
+      if (b.minY < minY) minY = b.minY;
+      if (b.maxX > maxX) maxX = b.maxX;
+      if (b.maxY > maxY) maxY = b.maxY;
+    });
+    if (!Number.isFinite(minX)) return null;
+    let w = maxX - minX, h = maxY - minY;
+    if (w < 22) { const cx = (minX + maxX) / 2; minX = cx - 11; w = 22; }
+    if (h < 22) { const cy = (minY + maxY) / 2; minY = cy - 11; h = 22; }
+    return { x: minX, y: minY, w, h };
+  }
+
+  function strokeIntersectsRect(st, x1, y1, x2, y2) {
+    const b = getStrokeBounds(st);
+    if (!b) return false;
+    if (b.maxX < x1 || b.minX > x2 || b.maxY < y1 || b.minY > y2) return false;
+    const pts = st.points || [];
+    for (let i = 0; i < pts.length; i++) {
+      const px = pts[i][0], py = pts[i][1];
+      if (px >= x1 && px <= x2 && py >= y1 && py <= y2) return true;
+    }
+    return true;
+  }
+
+  // Single global key listener for deleting/clearing selected strokes in Select mode
+  document.addEventListener('keydown', (e) => {
+    if (!toolConfig.enabled || toolConfig.tool !== 'select') return;
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      let deleted = false;
+      surfaceControllers.forEach((ctrl) => {
+        if (ctrl.deleteSelected && ctrl.deleteSelected()) deleted = true;
+      });
+      if (deleted) { e.preventDefault(); e.stopPropagation(); }
+    } else if (e.key === 'Escape') {
+      surfaceControllers.forEach((ctrl) => {
+        if (ctrl.clearSelection) ctrl.clearSelection();
+      });
+    }
+  });
 
   function distToSegment(px, py, x1, y1, x2, y2) {
     const dx = x2 - x1, dy = y2 - y1;
@@ -556,6 +626,39 @@
     let renderRaf = 0;
     let resolutionTimer = 0;
 
+    // Selection / Move / Resize / Delete state for toolConfig.tool === 'select'
+    let selectedIndices = new Set();
+    let selectDrag = null;
+    let previewStrokes = null;
+
+    const getDisplayScale = () => {
+      const r = canvas.getBoundingClientRect();
+      return r.width > 40 ? r.width / Math.max(1, logicalW) : 1;
+    };
+
+    const getDeleteBadgePos = (b) => ({
+      x: Math.max(14, Math.min(logicalW - 14, b.x + b.w + 10)),
+      y: Math.max(14, Math.min(logicalH - 14, b.y - 10))
+    });
+
+    const hitTestSelectionControl = (lx, ly, b) => {
+      const dispScale = getDisplayScale();
+      const hitR = Math.max(11, 16 / Math.max(0.25, dispScale));
+      const del = getDeleteBadgePos(b);
+      if (Math.hypot(lx - del.x, ly - del.y) <= hitR) return 'del';
+      const corners = [
+        ['nw', b.x, b.y],
+        ['ne', b.x + b.w, b.y],
+        ['se', b.x + b.w, b.y + b.h],
+        ['sw', b.x, b.y + b.h]
+      ];
+      for (let i = 0; i < corners.length; i++) {
+        if (Math.hypot(lx - corners[i][1], ly - corners[i][2]) <= hitR) return corners[i][0];
+      }
+      if (lx >= b.x - 6 && lx <= b.x + b.w + 6 && ly >= b.y - 6 && ly <= b.y + b.h + 6) return 'body';
+      return null;
+    };
+
     const rebuildStaticCache = (strokesList) => {
       staticCache.width = canvas.width;
       staticCache.height = canvas.height;
@@ -571,6 +674,83 @@
       cacheDirty = false;
     };
 
+    const drawSelectionOverlay = (ctx) => {
+      if (!toolConfig.enabled || toolConfig.tool !== 'select') return;
+      const dispScale = getDisplayScale();
+      const inv = 1 / Math.max(0.35, Math.min(2.5, dispScale));
+      const working = previewStrokes || getStrokes();
+
+      if (selectedIndices.size > 0) {
+        const b = getSelectionBounds(working, selectedIndices);
+        if (b) {
+          ctx.save();
+          applyLogicalTransform(ctx, canvas, logicalW, logicalH);
+          // Translucent selection tint + dashed cobalt outline
+          ctx.fillStyle = 'rgba(37, 99, 235, 0.06)';
+          ctx.fillRect(b.x, b.y, b.w, b.h);
+          ctx.strokeStyle = '#2563EB';
+          ctx.lineWidth = Math.max(1.2, 1.8 * inv);
+          ctx.setLineDash([6 * inv, 4 * inv]);
+          ctx.strokeRect(b.x, b.y, b.w, b.h);
+          ctx.setLineDash([]);
+
+          // 4 Corner resize handles
+          const hr = Math.max(4.5, 6.5 * inv);
+          const pts = [
+            [b.x, b.y], [b.x + b.w, b.y],
+            [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]
+          ];
+          pts.forEach(([hx, hy]) => {
+            ctx.beginPath();
+            ctx.arc(hx, hy, hr, 0, Math.PI * 2);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fill();
+            ctx.lineWidth = Math.max(1.4, 2 * inv);
+            ctx.strokeStyle = '#2563EB';
+            ctx.stroke();
+          });
+
+          // Red Delete badge
+          const del = getDeleteBadgePos(b);
+          const dr = Math.max(8, 11 * inv);
+          ctx.beginPath();
+          ctx.arc(del.x, del.y, dr, 0, Math.PI * 2);
+          ctx.fillStyle = '#DC2626';
+          ctx.fill();
+          ctx.lineWidth = Math.max(1.4, 2 * inv);
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.stroke();
+          const xr = dr * 0.42;
+          ctx.beginPath();
+          ctx.moveTo(del.x - xr, del.y - xr);
+          ctx.lineTo(del.x + xr, del.y + xr);
+          ctx.moveTo(del.x + xr, del.y - xr);
+          ctx.lineTo(del.x - xr, del.y + xr);
+          ctx.lineWidth = Math.max(1.4, 2 * inv);
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      if (selectDrag && selectDrag.mode === 'marquee') {
+        const x1 = Math.min(selectDrag.startX, selectDrag.curX);
+        const y1 = Math.min(selectDrag.startY, selectDrag.curY);
+        const mw = Math.abs(selectDrag.curX - selectDrag.startX);
+        const mh = Math.abs(selectDrag.curY - selectDrag.startY);
+        ctx.save();
+        applyLogicalTransform(ctx, canvas, logicalW, logicalH);
+        ctx.fillStyle = 'rgba(37, 99, 235, 0.10)';
+        ctx.fillRect(x1, y1, mw, mh);
+        ctx.strokeStyle = '#2563EB';
+        ctx.lineWidth = Math.max(1.1, 1.5 * inv);
+        ctx.setLineDash([5 * inv, 4 * inv]);
+        ctx.strokeRect(x1, y1, mw, mh);
+        ctx.restore();
+      }
+    };
+
     const paintLiveFrame = () => {
       renderRaf = 0;
       const ctx = canvas.getContext('2d');
@@ -578,7 +758,7 @@
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (!isVisible()) return;
       if (cacheDirty) {
-        rebuildStaticCache(baseStrokesCache || getStrokes());
+        rebuildStaticCache(previewStrokes || baseStrokesCache || getStrokes());
       }
       ctx.drawImage(staticCache, 0, 0);
       if (currentStroke) {
@@ -594,22 +774,45 @@
           drawSingleStroke(ctx, currentStroke);
         }
       }
+      drawSelectionOverlay(ctx);
     };
 
     const scheduleLivePaint = () => {
       if (!renderRaf) renderRaf = requestAnimationFrame(paintLiveFrame);
     };
 
+    const deleteSelected = () => {
+      if (!selectedIndices.size) return false;
+      const list = getStrokes();
+      const filtered = list.filter((_, idx) => !selectedIndices.has(idx));
+      selectedIndices.clear();
+      selectDrag = null;
+      previewStrokes = null;
+      setStrokes(filtered);
+      cacheDirty = true;
+      rebuildStaticCache(filtered);
+      paintLiveFrame();
+      return true;
+    };
+
+    const clearSelection = () => {
+      if (!selectedIndices.size && !selectDrag) return;
+      selectedIndices.clear();
+      selectDrag = null;
+      previewStrokes = null;
+      paintLiveFrame();
+    };
+
     const syncResolution = (force = false) => {
       // Never resize backing canvas mid-stroke (would flicker or clear active ink)
-      if (activePenId !== null && !force) return;
+      if ((activePenId !== null || selectDrag !== null) && !force) return;
       const { w, h } = computeHiDpiSize(canvas, logicalW, logicalH);
       const changed = Math.abs(canvas.width - w) > 8 || Math.abs(canvas.height - h) > 8 || !canvas.width;
       if (changed || force) {
         canvas.width = w;
         canvas.height = h;
         cacheDirty = true;
-        rebuildStaticCache(getStrokes());
+        rebuildStaticCache(previewStrokes || getStrokes());
         paintLiveFrame();
       }
     };
@@ -627,9 +830,20 @@
     const syncInteractivity = () => {
       const active = !!(toolConfig.enabled && isVisible());
       canvas.classList.toggle('ink-active', active);
+      const isSelect = active && toolConfig.tool === 'select';
+      canvas.classList.toggle('ink-select-mode', isSelect);
+      if (!isSelect && (selectedIndices.size || selectDrag)) {
+        selectedIndices.clear();
+        selectDrag = null;
+        previewStrokes = null;
+        paintLiveFrame();
+      }
     };
     syncInteractivity();
     activeSurfaces.add(syncInteractivity);
+
+    const surfaceCtrl = { deleteSelected, clearSelection };
+    surfaceControllers.add(surfaceCtrl);
 
     // Wire iPad-style 2-finger pinch-zoom on scroller
     if (scrollerEl && typeof getZoom === 'function' && typeof onSetZoom === 'function') {
@@ -666,6 +880,7 @@
 
     const shouldCaptureAsInk = (e) => {
       if (!isVisible() || !toolConfig.enabled) return false;
+      if (toolConfig.tool === 'select') return false; // Never draw in Select mode!
       if (e.pointerType === 'pen') return true;
       if (e.pointerType === 'mouse' && toolConfig.allowMouse && e.button === 0) return true;
       return false;
@@ -709,13 +924,124 @@
       if (toolConfig.enabled && isVisible()) e.preventDefault();
     };
 
+    const onPenProximity = (e) => {
+      if (e && e.pointerType === 'pen') {
+        lastPenActivityAt = Date.now();
+      }
+    };
+
     const onCanvasPointerDown = (e) => {
+      if (e.pointerType === 'pen') lastPenActivityAt = Date.now();
+
+      // SELECT / MOVE / RESIZE / DELETE MODE — strictly prevents accidental ink creation!
+      if (isVisible() && toolConfig.enabled && toolConfig.tool === 'select') {
+        const isPrimaryMouse = e.pointerType === 'mouse' && e.button === 0;
+        const isPen = e.pointerType === 'pen';
+        const isTouch = e.pointerType === 'touch';
+        if (isTouch && isPalmBlocked()) return; // Palm rejection
+
+        if (isPen || isPrimaryMouse || isTouch) {
+          const [lx, ly] = toLogical(e.clientX, e.clientY);
+          const list = getStrokes();
+          const dispScale = getDisplayScale();
+          const hitR = Math.max(12, 16 / Math.max(0.25, dispScale));
+
+          if (selectedIndices.size > 0) {
+            const b = getSelectionBounds(list, selectedIndices);
+            if (b) {
+              const ctrl = hitTestSelectionControl(lx, ly, b);
+              if (ctrl === 'del') {
+                e.preventDefault(); e.stopPropagation();
+                deleteSelected();
+                return;
+              }
+              if (ctrl === 'body' || ctrl === 'nw' || ctrl === 'ne' || ctrl === 'se' || ctrl === 'sw') {
+                e.preventDefault(); e.stopPropagation();
+                try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+                selectDrag = {
+                  mode: ctrl === 'body' ? 'move' : 'resize',
+                  handle: ctrl,
+                  pointerId: e.pointerId,
+                  startX: lx,
+                  startY: ly,
+                  origBounds: { ...b },
+                  origStrokes: list.map((s) => JSON.parse(JSON.stringify(s))),
+                  moved: false
+                };
+                previewStrokes = selectDrag.origStrokes.slice();
+                if (isPen) globalActivePens.add(e.pointerId);
+                return;
+              }
+            }
+          }
+
+          // Hit-test topmost stroke
+          let hitIdx = -1;
+          for (let i = list.length - 1; i >= 0; i--) {
+            if (strokeHitsPoint(list[i], lx, ly, hitR)) { hitIdx = i; break; }
+          }
+          if (hitIdx >= 0) {
+            e.preventDefault(); e.stopPropagation();
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+            if (e.shiftKey) {
+              if (selectedIndices.has(hitIdx)) selectedIndices.delete(hitIdx);
+              else selectedIndices.add(hitIdx);
+            } else if (!selectedIndices.has(hitIdx)) {
+              selectedIndices = new Set([hitIdx]);
+            }
+            const b = getSelectionBounds(list, selectedIndices);
+            if (b && selectedIndices.size > 0) {
+              selectDrag = {
+                mode: 'move',
+                handle: 'body',
+                pointerId: e.pointerId,
+                startX: lx,
+                startY: ly,
+                origBounds: { ...b },
+                origStrokes: list.map((s) => JSON.parse(JSON.stringify(s))),
+                moved: false
+              };
+              previewStrokes = selectDrag.origStrokes.slice();
+              if (isPen) globalActivePens.add(e.pointerId);
+            }
+            paintLiveFrame();
+            return;
+          }
+
+          // Missed all strokes
+          if (selectedIndices.size > 0) {
+            selectedIndices.clear();
+            paintLiveFrame();
+          }
+          if (isPen || isPrimaryMouse) {
+            e.preventDefault(); e.stopPropagation();
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+            selectDrag = {
+              mode: 'marquee',
+              pointerId: e.pointerId,
+              startX: lx,
+              startY: ly,
+              curX: lx,
+              curY: ly,
+              moved: false
+            };
+            if (isPen) globalActivePens.add(e.pointerId);
+            paintLiveFrame();
+            return;
+          }
+          // Touch on empty canvas falls through to smooth scroll / 2-finger pinch!
+        }
+      }
+
       if (shouldCaptureAsInk(e)) {
         e.preventDefault();
         e.stopPropagation();
         try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
         activePenId = e.pointerId;
-        globalActivePens.add(e.pointerId);
+        if (e.pointerType === 'pen') {
+          globalActivePens.add(e.pointerId);
+          lastPenActivityAt = Date.now();
+        }
         // Cancel any lingering palm touch pan immediately
         touchPoints.clear();
         lastPan = null;
@@ -745,7 +1071,7 @@
         rebuildStaticCache(baseStrokesCache);
         predictedPts = null;
         currentStroke = {
-          tool: toolConfig.tool,
+          tool: toolConfig.tool === 'highlighter' ? 'highlighter' : 'pen',
           color: toolConfig.color,
           width: toolConfig.width,
           points: [[round2(lx), round2(ly), round3(pressure)]]
@@ -754,9 +1080,9 @@
         return;
       }
 
-      // Touch ('touch') NEVER draws ink -> handle smooth 1-finger pan & 2-finger pinch-zoom!
+      // Touch ('touch') NEVER draws ink -> handle palm rejection + smooth 1-finger pan & 2-finger pinch-zoom!
       if (e.pointerType === 'touch') {
-        if (globalActivePens.size > 0 || activePenId !== null) return; // Palm rejection
+        if (isPalmBlocked() || activePenId !== null) return; // Strict palm rejection
         e.preventDefault();
         try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
         touchPoints.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -775,6 +1101,76 @@
     };
 
     const onCanvasPointerMove = (e) => {
+      if (e.pointerType === 'pen') lastPenActivityAt = Date.now();
+
+      if (selectDrag && e.pointerId === selectDrag.pointerId) {
+        e.preventDefault();
+        const [lx, ly] = toLogical(e.clientX, e.clientY);
+        if (selectDrag.mode === 'marquee') {
+          selectDrag.curX = lx;
+          selectDrag.curY = ly;
+          selectDrag.moved = true;
+          scheduleLivePaint();
+          return;
+        }
+        const dx = lx - selectDrag.startX;
+        const dy = ly - selectDrag.startY;
+        if (Math.hypot(dx, dy) > 1.2) selectDrag.moved = true;
+        if (!selectDrag.moved) return;
+
+        if (selectDrag.mode === 'move') {
+          const updated = selectDrag.origStrokes.slice();
+          selectedIndices.forEach((idx) => {
+            const orig = selectDrag.origStrokes[idx];
+            if (!orig) return;
+            updated[idx] = {
+              ...orig,
+              points: orig.points.map((pt) => [
+                round2(Math.max(0, Math.min(logicalW, pt[0] + dx))),
+                round2(Math.max(0, Math.min(logicalH, pt[1] + dy))),
+                pt[2]
+              ])
+            };
+          });
+          previewStrokes = updated;
+          cacheDirty = true;
+          scheduleLivePaint();
+          return;
+        }
+
+        if (selectDrag.mode === 'resize') {
+          const ob = selectDrag.origBounds;
+          const h = selectDrag.handle;
+          const ax = h.includes('e') ? ob.x : ob.x + ob.w;
+          const ay = h.includes('s') ? ob.y : ob.y + ob.h;
+          const newW = Math.max(18, Math.abs(lx - ax));
+          const newH = Math.max(18, Math.abs(ly - ay));
+          const sx = newW / Math.max(1, ob.w);
+          const sy = newH / Math.max(1, ob.h);
+          const swScale = Math.sqrt(sx * sy);
+          const signX = h.includes('e') ? 1 : -1;
+          const signY = h.includes('s') ? 1 : -1;
+          const updated = selectDrag.origStrokes.slice();
+          selectedIndices.forEach((idx) => {
+            const orig = selectDrag.origStrokes[idx];
+            if (!orig) return;
+            updated[idx] = {
+              ...orig,
+              width: Math.max(1, Math.min(36, round2((orig.width || 3.5) * swScale))),
+              points: orig.points.map((pt) => [
+                round2(Math.max(0, Math.min(logicalW, ax + signX * Math.abs(pt[0] - ax) * sx))),
+                round2(Math.max(0, Math.min(logicalH, ay + signY * Math.abs(pt[1] - ay) * sy))),
+                pt[2]
+              ])
+            };
+          });
+          previewStrokes = updated;
+          cacheDirty = true;
+          scheduleLivePaint();
+          return;
+        }
+      }
+
       if (activePenId !== null && e.pointerId === activePenId) {
         e.preventDefault();
         if (toolConfig.tool === 'eraser') {
@@ -810,6 +1206,7 @@
         e.preventDefault();
         touchPoints.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (touchPoints.size === 1 && lastPan && scrollerEl) {
+          if ((Date.now() - lastPenActivityAt) < PALM_GRACE_MS) return; // Palm grace filter
           const dx = e.clientX - lastPan.x;
           const dy = e.clientY - lastPan.y;
           scrollerEl.scrollLeft -= dx;
@@ -833,6 +1230,37 @@
     };
 
     const finishPointer = (e) => {
+      if (selectDrag && (!e || e.pointerId === selectDrag.pointerId)) {
+        try { if (e && e.currentTarget && e.currentTarget.releasePointerCapture) e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) {}
+        if (e && e.pointerType === 'pen') globalActivePens.delete(e.pointerId);
+        const drag = selectDrag;
+        selectDrag = null;
+        if (drag.mode === 'marquee') {
+          const x1 = Math.min(drag.startX, drag.curX);
+          const y1 = Math.min(drag.startY, drag.curY);
+          const x2 = Math.max(drag.startX, drag.curX);
+          const y2 = Math.max(drag.startY, drag.curY);
+          if (x2 - x1 > 4 || y2 - y1 > 4) {
+            const list = getStrokes();
+            const hits = new Set();
+            list.forEach((st, i) => { if (strokeIntersectsRect(st, x1, y1, x2, y2)) hits.add(i); });
+            selectedIndices = hits;
+          }
+          paintLiveFrame();
+        } else if ((drag.mode === 'move' || drag.mode === 'resize') && drag.moved && previewStrokes) {
+          const committed = previewStrokes;
+          previewStrokes = null;
+          setStrokes(committed);
+          cacheDirty = true;
+          rebuildStaticCache(committed);
+          paintLiveFrame();
+        } else {
+          previewStrokes = null;
+          paintLiveFrame();
+        }
+        return;
+      }
+
       if (e && touchPoints.has(e.pointerId)) {
         touchPoints.delete(e.pointerId);
         if (touchPoints.size === 1) {
@@ -883,6 +1311,7 @@
       }
     };
 
+    canvas.addEventListener('pointerenter', onPenProximity);
     canvas.addEventListener('pointerdown', onCanvasPointerDown, { passive: false });
     canvas.addEventListener('pointermove', onCanvasPointerMove, { passive: false });
     canvas.addEventListener('pointerup', finishPointer);
@@ -895,9 +1324,11 @@
         syncInteractivity();
         cacheDirty = true;
         syncResolution(false);
-        if (cacheDirty) rebuildStaticCache(getStrokes());
+        if (cacheDirty) rebuildStaticCache(previewStrokes || getStrokes());
         paintLiveFrame();
       },
+      deleteSelected,
+      clearSelection,
       syncResolution: (force) => syncResolution(!!force),
       scheduleSyncResolution: (delay) => scheduleSyncResolution(delay),
       destroy: () => {
@@ -905,6 +1336,8 @@
         if (renderRaf) cancelAnimationFrame(renderRaf);
         if (activePenId !== null) globalActivePens.delete(activePenId);
         activeSurfaces.delete(syncInteractivity);
+        surfaceControllers.delete(surfaceCtrl);
+        canvas.removeEventListener('pointerenter', onPenProximity);
         canvas.removeEventListener('pointerdown', onCanvasPointerDown);
         canvas.removeEventListener('pointermove', onCanvasPointerMove);
         canvas.removeEventListener('pointerup', finishPointer);
@@ -917,32 +1350,64 @@
 
   function renderInkToolbarHtml({ visible, strokeCount, onPrefix }) {
     if (!toolConfig.enabled) return '';
+    const isDrawing = toolConfig.tool === 'pen' || toolConfig.tool === 'highlighter';
+    const drawIcon = toolConfig.drawSubTool === 'highlighter' ? 'hilite' : 'pen';
+    const drawLabel = toolConfig.drawSubTool === 'highlighter' ? 'Dạ quang' : 'Vẽ nét mực';
     return `
       <div class="ink-floating-bar" data-ink-bar="${onPrefix}">
-        <span class="ink-badge">${window.icon('stylus', 14)} Bút Lenovo</span>
-        <button type="button" class="rbtn-sm ${toolConfig.tool === 'pen' ? 'active' : ''}" data-ink-tool="pen">Bút mực</button>
-        <button type="button" class="rbtn-sm ${toolConfig.tool === 'highlighter' ? 'active' : ''}" data-ink-tool="highlighter">Dạ quang</button>
-        <button type="button" class="rbtn-sm ${toolConfig.tool === 'eraser' ? 'active' : ''}" data-ink-tool="eraser">Tẩy</button>
+        <span class="ink-badge">${window.icon('inkBadge', 18)}<span>Bút Lenovo</span></span>
         <span class="ink-sep"></span>
-        ${INK_COLORS.map((c) => `
-          <button type="button" class="ink-dot-btn ${toolConfig.color === c ? 'selected' : ''}" data-ink-col="${c}" style="background:${c};"></button>
-        `).join('')}
-        <select class="rbtn-select" data-ink-width style="height:25px;font-size:11.5px;">
-          ${[1.5, 2, 3.5, 4, 5, 8, 12].map((w) => `<option value="${w}" ${toolConfig.width === w ? 'selected' : ''}>${w}px</option>`).join('')}
-        </select>
+        <button type="button" class="ink-pill-btn ${isDrawing ? 'active' : ''}" data-ink-tool="draw" title="Vẽ nét mực / Dạ quang bằng Bút Lenovo">
+          ${window.icon(drawIcon, 15)}<span>${drawLabel}</span>
+        </button>
+        <button type="button" class="ink-pill-btn ${toolConfig.tool === 'eraser' ? 'active' : ''}" data-ink-tool="eraser" title="Tẩy nét mực">
+          ${window.icon('eraser', 15)}<span>Tẩy nét</span>
+        </button>
+        <button type="button" class="ink-pill-btn ${toolConfig.tool === 'select' ? 'active' : ''}" data-ink-tool="select" title="Chọn, kéo thả, phóng to/thu nhỏ hoặc xóa từng nét vẽ">
+          ${window.icon('inkSelect', 15)}<span>Chọn / Di chuyển</span>
+        </button>
+        <button type="button" class="ink-pill-btn" data-ink-style-toggle="1" title="Đổi màu, độ dày nét và tùy chọn chống tì tay">
+          <span class="ink-style-chip-dot" style="background:${toolConfig.color};"></span>
+          ${window.icon('palette', 15)}<span>${toolConfig.width}px ▾</span>
+        </button>
         <span class="ink-sep"></span>
-        <label style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;cursor:pointer;" title="Bật khi bạn muốn vẽ bằng chuột thay cho Bút Lenovo">
-          <input type="checkbox" data-ink-mouse ${toolConfig.allowMouse ? 'checked' : ''}> Chuột
-        </label>
-        <label style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;cursor:pointer;" title="Hiện hoặc ẩn lớp chú thích viết tay">
-          <input type="checkbox" data-ink-vis ${visible ? 'checked' : ''}> Hiện lớp (${strokeCount})
-        </label>
-        <label style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;cursor:pointer;" title="Gộp nét viết tay khi xuất ra PDF">
-          <input type="checkbox" data-ink-pdf ${toolConfig.exportPdf ? 'checked' : ''}> Xuất kèm PDF
-        </label>
-        <button type="button" class="rbtn-sm" data-ink-undo ${strokeCount ? '' : 'disabled'}>Hoàn tác</button>
-        <button type="button" class="rbtn-sm" data-ink-clear ${strokeCount ? '' : 'disabled'} style="color:var(--danger);">Xóa mực</button>
-        <button type="button" class="icon-act" style="width:24px;height:24px;" data-ink-close title="Đóng thanh Bút Lenovo">${window.icon('close', 13)}</button>
+        <button type="button" class="ink-pill-btn" data-ink-undo ${strokeCount ? '' : 'disabled'} title="Hoàn tác nét cuối">${window.icon('undo', 14)}</button>
+        <button type="button" class="ink-pill-btn" data-ink-clear ${strokeCount ? '' : 'disabled'} style="color:var(--danger);" title="Xóa toàn bộ mực">${window.icon('trash', 14)}</button>
+        <button type="button" class="icon-act" style="width:28px;height:28px;" data-ink-close title="Đóng thanh Bút Lenovo">${window.icon('close', 14)}</button>
+
+        <div class="ink-style-popover" data-ink-style-pop="1">
+          <div class="ink-pop-row" style="justify-content:space-between;">
+            <span class="ink-pop-label">Loại bút</span>
+            <div style="display:flex;gap:5px;">
+              <button type="button" class="rbtn-sm ${toolConfig.drawSubTool === 'pen' && isDrawing ? 'active' : ''}" data-ink-sub="pen">${window.icon('pen', 14)} Bút mực</button>
+              <button type="button" class="rbtn-sm ${toolConfig.drawSubTool === 'highlighter' && isDrawing ? 'active' : ''}" data-ink-sub="highlighter">${window.icon('hilite', 14)} Dạ quang</button>
+            </div>
+          </div>
+          <div class="ink-pop-row">
+            <span class="ink-pop-label" style="width:100%;">Màu mực</span>
+            ${INK_COLORS.map((c) => `
+              <button type="button" class="ink-dot-btn ${toolConfig.color === c ? 'selected' : ''}" data-ink-col="${c}" style="background:${c};" title="Màu ${c}"></button>
+            `).join('')}
+          </div>
+          <div class="ink-pop-row" style="justify-content:space-between;">
+            <span class="ink-pop-label">Độ dày nét</span>
+            <select class="rbtn-select" data-ink-width style="height:28px;font-size:12px;">
+              ${[1.5, 2, 3.5, 4, 5, 8, 12].map((w) => `<option value="${w}" ${toolConfig.width === w ? 'selected' : ''}>${w}px</option>`).join('')}
+            </select>
+          </div>
+          <div class="ink-palm-pill">🛡 Chống tì tay (Palm Rejection): Đang bật — ngón tay chỉ cuộn/zoom.</div>
+          <div class="ink-pop-row" style="gap:10px;font-size:12px;">
+            <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;" title="Bật khi bạn muốn vẽ bằng chuột thay cho Bút Lenovo">
+              <input type="checkbox" data-ink-mouse ${toolConfig.allowMouse ? 'checked' : ''}> Vẽ bằng chuột
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;" title="Hiện hoặc ẩn lớp chú thích viết tay">
+              <input type="checkbox" data-ink-vis ${visible ? 'checked' : ''}> Hiện lớp (${strokeCount})
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;" title="Gộp nét viết tay khi xuất ra PDF">
+              <input type="checkbox" data-ink-pdf ${toolConfig.exportPdf ? 'checked' : ''}> Xuất kèm PDF
+            </label>
+          </div>
+        </div>
       </div>
     `;
   }
@@ -950,14 +1415,59 @@
   function bindInkToolbar(rootEl, { getStrokes, setStrokes, isVisible, setVisible, onRefresh }) {
     const bar = rootEl.querySelector('.ink-floating-bar');
     if (!bar) return;
+    const pop = bar.querySelector('[data-ink-style-pop]');
+    const styleBtn = bar.querySelector('[data-ink-style-toggle]');
+    if (styleBtn && pop) {
+      styleBtn.onclick = (e) => {
+        e.stopPropagation();
+        pop.classList.toggle('open');
+      };
+      bar.addEventListener('pointerdown', (e) => e.stopPropagation());
+      const closePop = (e) => {
+        if (!bar.isConnected) { document.removeEventListener('pointerdown', closePop); return; }
+        if (!bar.contains(e.target)) pop.classList.remove('open');
+      };
+      document.addEventListener('pointerdown', closePop);
+    }
+
     bar.querySelectorAll('[data-ink-tool]').forEach((b) => {
-      b.onclick = () => { toolConfig.tool = b.dataset.inkTool; onRefresh(); };
+      b.onclick = () => {
+        const nextTool = b.dataset.inkTool;
+        if (nextTool === 'draw') {
+          toolConfig.tool = toolConfig.drawSubTool || 'pen';
+        } else {
+          toolConfig.tool = nextTool;
+        }
+        refreshAllInteractivity();
+        onRefresh();
+      };
+    });
+    bar.querySelectorAll('[data-ink-sub]').forEach((b) => {
+      b.onclick = () => {
+        toolConfig.drawSubTool = b.dataset.inkSub === 'highlighter' ? 'highlighter' : 'pen';
+        toolConfig.tool = toolConfig.drawSubTool;
+        refreshAllInteractivity();
+        onRefresh();
+      };
     });
     bar.querySelectorAll('[data-ink-col]').forEach((b) => {
-      b.onclick = () => { toolConfig.color = b.dataset.inkCol; if (toolConfig.tool === 'eraser') toolConfig.tool = 'pen'; onRefresh(); };
+      b.onclick = () => {
+        toolConfig.color = b.dataset.inkCol;
+        if (toolConfig.tool === 'eraser' || toolConfig.tool === 'select') {
+          toolConfig.tool = toolConfig.drawSubTool || 'pen';
+        }
+        refreshAllInteractivity();
+        onRefresh();
+      };
     });
     const wSel = bar.querySelector('[data-ink-width]');
-    if (wSel) wSel.onchange = () => { toolConfig.width = Number(wSel.value) || 3.5; };
+    if (wSel) wSel.onchange = () => {
+      toolConfig.width = Number(wSel.value) || 3.5;
+      if (styleBtn) {
+        const lbl = styleBtn.querySelector('span:last-child');
+        if (lbl) lbl.textContent = `${toolConfig.width}px ▾`;
+      }
+    };
     const mChk = bar.querySelector('[data-ink-mouse]');
     if (mChk) mChk.onchange = () => { toolConfig.allowMouse = mChk.checked; };
     const vChk = bar.querySelector('[data-ink-vis]');

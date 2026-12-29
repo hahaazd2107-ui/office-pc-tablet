@@ -75,15 +75,15 @@
   ];
 
   const UI_THEMES = [
-    { id: 'colorful', label: 'Màu sắc Office 365', desc: 'Thanh trên màu xanh Word / cam PowerPoint cổ điển' },
+    { id: 'colorful', label: 'Màu sắc Gehihi Classic', desc: 'Thanh trên màu ngọc Docs / hổ phách Slides / tím PDF' },
     { id: 'light', label: 'Sáng Hiện Đại (Mica)', desc: 'Giao diện Fluent 2 sáng nhẹ, thanh thoát' },
     { id: 'dark', label: 'Chế độ Tối (Dark)', desc: 'Dịu mắt ban đêm, tiết kiệm pin màn hình OLED' },
     { id: 'sepia', label: 'Giấy Ấm (Sepia)', desc: 'Tông màu ấm áp cho phiên đọc và soạn thảo dài' }
   ];
 
   const PPT_THEMES = [
-    { id: 'office-light', name: 'Văn phòng Xanh', bg: '#FFFFFF', bgGrad: 'linear-gradient(135deg, #FFFFFF 0%, #EEF4FC 100%)', primary: '#185ABD', accent: '#2B7CD3', titleColor: '#0F2B5B', textColor: '#334155' },
-    { id: 'fluent-orange', name: 'PowerPoint Cam', bg: '#FFFFFF', bgGrad: 'linear-gradient(135deg, #FFFDFB 0%, #FCEEE8 100%)', primary: '#C43E1C', accent: '#EA580C', titleColor: '#7C2D12', textColor: '#374151' },
+    { id: 'office-light', name: 'Ngọc Sáng Gehihi', bg: '#FFFFFF', bgGrad: 'linear-gradient(135deg, #FFFFFF 0%, #ECFDF5 100%)', primary: '#0D9488', accent: '#14B8A6', titleColor: '#0F3D3E', textColor: '#334155' },
+    { id: 'fluent-orange', name: 'Hổ phách Gehihi', bg: '#FFFFFF', bgGrad: 'linear-gradient(135deg, #FFFDFB 0%, #FEF3C7 100%)', primary: '#D97706', accent: '#F59E0B', titleColor: '#78350F', textColor: '#374151' },
     { id: 'midnight', name: 'Xanh Đêm (Dark)', bg: '#0F172A', bgGrad: 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)', primary: '#38BDF8', accent: '#F59E0B', titleColor: '#F8FAFC', textColor: '#CBD5E1' },
     { id: 'emerald', name: 'Ngọc Lục Bảo', bg: '#FFFFFF', bgGrad: 'linear-gradient(135deg, #F0FDF4 0%, #FFFFFF 100%)', primary: '#0F766E', accent: '#10B981', titleColor: '#064E3B', textColor: '#334155' },
     { id: 'royal-purple', name: 'Tím Hiện Đại', bg: '#FAF5FF', bgGrad: 'linear-gradient(135deg, #FAF5FF 0%, #EDE9FE 100%)', primary: '#6D28D9', accent: '#A855F7', titleColor: '#3B0764', textColor: '#374151' },
@@ -142,7 +142,7 @@
   /* ==================== 14 BUILT-IN PC TEMPLATES (8 WORD + 6 PPT) ==================== */
   const WORD_TEMPLATES = [
     {
-      id: 'w-blank', type: 'word', name: 'Tài liệu trống', desc: 'Trang A4 chuẩn Microsoft Word',
+      id: 'w-blank', type: 'word', name: 'Tài liệu trống', desc: 'Trang A4 chuẩn Gehihi Docs',
       color: '#FFFFFF', accent: '#185ABD',
       create: () => defaultWordData('<p>Bắt đầu nhập nội dung tại đây...</p>', { margins: 'normal', footer: 'Gehihi Office PC • Tài liệu' })
     },
@@ -335,42 +335,42 @@
               makeEl({ type: 'text', x: 86, y: 218, w: 348, h: 210, text: '• Giao diện mobile bị cắt giảm nhiều tính năng.\n• Khó chỉnh sửa bảng, bố cục và biểu đồ.\n• Phụ thuộc Internet và tài khoản đám mây.', fontSize: 18, color: '#374151' }),
               makeEl({ type: 'shape', shape: 'roundRect', x: 500, y: 135, w: 400, h: 320, fill: '#ECFDF5', stroke: '#A7F3D0', strokeWidth: 2, radius: 14, anim: 'flyUp' }),
               makeEl({ type: 'text', x: 526, y: 162, w: 348, h: 42, text: '✓ Giải pháp Gehihi Office PC', fontSize: 22, bold: true, color: '#047857' }),
-              makeEl({ type: 'text', x: 526, y: 218, w: 348, h: 210, text: '• Thanh Ribbon đầy đủ như trên máy tính.\n• Chạy offline 100%, lưu trữ an toàn trên máy.\n• Xuất PDF và tệp Word (.doc) chuyên nghiệp.', fontSize: 18, color: '#374151' })
+              makeEl({ type: 'text', x: 526, y: 218, w: 348, h: 210, text: '• Thanh Ribbon đầy đủ như trên máy tính.\n• Chạy offline 100%, lưu trữ an toàn trên máy.\n• Xuất PDF và tệp Gehihi Docs (.docx) chuyên nghiệp.', fontSize: 18, color: '#374151' })
             ]
           }),
           makeSlide({
             bg: '#FFFFFF', transition: 'push',
             notes: 'Giải thích tốc độ tăng trưởng doanh thu qua biểu đồ cột.',
             elements: [
-              makeEl({ type: 'shape', shape: 'rect', x: 0, y: 0, w: 960, h: 10, fill: '#0F6CBD' }),
+              makeEl({ type: 'shape', shape: 'rect', x: 0, y: 0, w: 960, h: 10, fill: '#0D9488' }),
               makeEl({ type: 'text', x: 60, y: 40, w: 840, h: 52, text: 'Tăng trưởng doanh thu theo quý', fontSize: 32, bold: true, color: '#0F172A' }),
               makeEl({
                 type: 'chart', x: 65, y: 118, w: 540, h: 350, anim: 'zoomIn',
-                chart: { kind: 'bar', title: 'Doanh thu (tỷ VNĐ)', labels: ['Q1/26', 'Q2/26', 'Q3/26', 'Q4/26'], values: [12, 18, 25, 34], colors: ['#185ABD', '#2B7CD3', '#0F766E', '#C43E1C'] }
+                chart: { kind: 'bar', title: 'Doanh thu (tỷ VNĐ)', labels: ['Q1/26', 'Q2/26', 'Q3/26', 'Q4/26'], values: [12, 18, 25, 34], colors: ['#0D9488', '#D97706', '#7E22CE', '#4F46E5'] }
               }),
-              makeEl({ type: 'shape', shape: 'roundRect', x: 640, y: 140, w: 255, h: 130, fill: '#EBF3FC', radius: 12 }),
-              makeEl({ type: 'text', x: 660, y: 158, w: 215, h: 52, text: '+183%', fontSize: 42, bold: true, color: '#185ABD', align: 'center' }),
+              makeEl({ type: 'shape', shape: 'roundRect', x: 640, y: 140, w: 255, h: 130, fill: '#ECFDF5', radius: 12 }),
+              makeEl({ type: 'text', x: 660, y: 158, w: 215, h: 52, text: '+183%', fontSize: 42, bold: true, color: '#0D9488', align: 'center' }),
               makeEl({ type: 'text', x: 660, y: 214, w: 215, h: 38, text: 'Tăng trưởng cả năm', fontSize: 16, color: '#334155', align: 'center' }),
-              makeEl({ type: 'shape', shape: 'roundRect', x: 640, y: 298, w: 255, h: 130, fill: '#FDF0EC', radius: 12 }),
-              makeEl({ type: 'text', x: 660, y: 316, w: 215, h: 52, text: '89 Tỷ', fontSize: 40, bold: true, color: '#C43E1C', align: 'center' }),
+              makeEl({ type: 'shape', shape: 'roundRect', x: 640, y: 298, w: 255, h: 130, fill: '#FFFBEB', radius: 12 }),
+              makeEl({ type: 'text', x: 660, y: 316, w: 215, h: 52, text: '89 Tỷ', fontSize: 40, bold: true, color: '#D97706', align: 'center' }),
               makeEl({ type: 'text', x: 660, y: 372, w: 215, h: 38, text: 'Tổng doanh thu 2026', fontSize: 16, color: '#334155', align: 'center' })
             ]
           }),
           makeSlide({
             bg: '#FFFFFF', transition: 'zoom',
             elements: [
-              makeEl({ type: 'shape', shape: 'rect', x: 0, y: 0, w: 960, h: 10, fill: '#C43E1C' }),
+              makeEl({ type: 'shape', shape: 'rect', x: 0, y: 0, w: 960, h: 10, fill: '#D97706' }),
               makeEl({ type: 'text', x: 60, y: 40, w: 840, h: 52, text: 'Lộ trình triển khai 2027', fontSize: 32, bold: true, color: '#0F172A' }),
               makeEl({
                 type: 'table', x: 60, y: 130, w: 840, h: 280,
                 table: {
                   rows: [
                     ['Giai đoạn', 'Mục tiêu chính', 'Thời gian', 'Trạng thái'],
-                    ['Giai đoạn 1', 'Ra mắt Word & PowerPoint PC', 'Tháng 1', 'Hoàn thành'],
+                    ['Giai đoạn 1', 'Ra mắt Gehihi Docs & Gehihi Slides', 'Tháng 1', 'Hoàn thành'],
                     ['Giai đoạn 2', 'SmartArt, Hoạt ảnh & Bút Lenovo', 'Tháng 3', 'Hoàn thành'],
                     ['Giai đoạn 3', 'Mở rộng hệ sinh thái Tablet', 'Tháng 6', 'Kế hoạch']
                   ],
-                  headerBg: '#185ABD', headerColor: '#FFFFFF'
+                  headerBg: '#0D9488', headerColor: '#FFFFFF'
                 }
               })
             ]

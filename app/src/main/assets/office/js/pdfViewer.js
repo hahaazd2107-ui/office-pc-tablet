@@ -197,10 +197,10 @@
           <button class="rbtn-sm" data-pdf-act="zoomOut" title="Thu nhỏ">−</button>
           <button class="rbtn-sm" data-pdf-act="zoomReset" style="min-width:50px;">${st.zoom}%</button>
           <button class="rbtn-sm" data-pdf-act="zoomIn" title="Phóng to">+</button>
-          <button class="rbtn-lg" data-pdf-act="fitWidth">${window.icon('focus', 19)}<span>Vừa khung<br>ngang</span></button>
+          <button class="rbtn-lg" data-pdf-act="fitWidth" data-touch-secondary="1">${window.icon('focus', 19)}<span>Vừa khung<br>ngang</span></button>
         </div><div class="ribbon-group-label">Thu phóng</div></div>
         <div class="ribbon-group"><div class="ribbon-group-content">
-          <button class="rbtn-lg ${inkCfg.enabled ? 'active' : ''}" data-pdf-act="toggleInk" style="${inkCfg.enabled ? 'color:#B91C1C;' : ''}">${window.icon('stylus', 20)}<span>Bút Lenovo<br>(Alt+I)</span></button>
+          <button class="rbtn-lg ${inkCfg.enabled ? 'active' : ''}" data-pdf-act="toggleInk" style="${inkCfg.enabled ? 'color:var(--accent);' : ''}">${window.icon('stylus', 20)}<span>Bút Lenovo<br>(Alt+I)</span></button>
           <button class="rbtn-lg" data-pdf-act="exportAnnotated">${window.icon('pdf', 20)}<span>Xuất PDF<br>kèm nét bút</span></button>
         </div><div class="ribbon-group-label">Chú thích &amp; In</div></div>`;
     } else if (st.activeTab === 'ink') {
@@ -210,7 +210,8 @@
           <button class="rbtn-lg ${inkCfg.tool === 'pen' ? 'active' : ''}" data-pdf-tool="pen">${window.icon('pen', 20)}<span>Bút mực</span></button>
           <button class="rbtn-lg ${inkCfg.tool === 'highlighter' ? 'active' : ''}" data-pdf-tool="highlighter">${window.icon('hilite', 20)}<span>Dạ quang</span></button>
           <button class="rbtn-lg ${inkCfg.tool === 'eraser' ? 'active' : ''}" data-pdf-tool="eraser">${window.icon('eraser', 20)}<span>Tẩy nét</span></button>
-        </div><div class="ribbon-group-label">Công cụ bút (pen vs touch)</div></div>
+          <button class="rbtn-lg ${inkCfg.tool === 'select' ? 'active' : ''}" data-pdf-tool="select">${window.icon('inkSelect', 20)}<span>Chọn /<br>Di chuyển</span></button>
+        </div><div class="ribbon-group-label">Công cụ Bút Lenovo (Palm Rejection)</div></div>
         <div class="ribbon-group"><div class="ribbon-group-cols">
           <div class="ribbon-row" style="gap:5px;">
             ${INK_COLORS.map((c) => `<button type="button" class="ink-dot-btn ${inkCfg.color === c ? 'active' : ''}" data-pdf-col="${c}" style="background:${c};"></button>`).join('')}
@@ -234,11 +235,11 @@
           <button class="rbtn-lg" data-pdf-act="aiSummarizePage" style="color:var(--accent);">${window.icon('ai', 20)}<span>AI Tóm tắt<br>trang này</span></button>
           <button class="rbtn-lg" data-pdf-act="aiTranslatePage">${window.icon('ai', 20)}<span>AI Dịch<br>Anh ↔ Việt</span></button>
           <button class="rbtn-lg" data-pdf-act="pageToDocs">${window.icon('wordBadge', 20)}<span>Chuyển trang<br>sang Docs</span></button>
-        </div><div class="ribbon-group-label">Gemini AI &amp; Trích xuất</div></div>
+        </div><div class="ribbon-group-label">Gehihi AI &amp; Trích xuất</div></div>
         <div class="ribbon-group"><div class="ribbon-group-content">
           <button class="rbtn-lg" data-pdf-act="exportAnnotated">${window.icon('pdf', 20)}<span>In / Xuất PDF<br>kèm nét bút</span></button>
-          <button class="rbtn-lg" data-pdf-act="exportOriginal">${window.icon('export', 20)}<span>Lưu tệp<br>PDF gốc</span></button>
-          <button class="rbtn-lg" data-pdf-act="versions">${window.icon('history', 20)}<span>Lịch sử<br>chú thích</span></button>
+          <button class="rbtn-lg" data-pdf-act="exportOriginal" data-touch-secondary="1">${window.icon('export', 20)}<span>Lưu tệp<br>PDF gốc</span></button>
+          <button class="rbtn-lg" data-pdf-act="versions" data-touch-secondary="1">${window.icon('history', 20)}<span>Lịch sử<br>chú thích</span></button>
         </div><div class="ribbon-group-label">Tệp &amp; Phiên bản</div></div>`;
     }
 
@@ -248,6 +249,7 @@
           <button class="ribbon-file-btn" data-pdf-open-file>Tệp</button>
           ${tabs.map((t) => `<button class="ribbon-tab ${st.activeTab === t.id ? 'active' : ''}" data-pdf-tab="${t.id}">${t.label}</button>`).join('')}
           <div class="ribbon-tab-spacer"></div>
+          ${A().renderTouchModeRibbonBtn ? A().renderTouchModeRibbonBtn() : ''}
           <button class="ribbon-collapse-btn" data-pdf-ribbon-toggle>${window.icon(st.ribbonCollapsed ? 'chevronDown' : 'chevronUp', 16)}</button>
         </div>
         <div class="ribbon-body ${st.ribbonCollapsed ? 'collapsed' : ''}">${body}</div>
@@ -263,6 +265,7 @@
 
     const openBtn = ribbonHost.querySelector('[data-pdf-open-file]');
     if (openBtn) openBtn.onclick = () => A().openBackstage();
+    if (A().setupRibbonTouchOverflow) A().setupRibbonTouchOverflow(ribbonHost);
     ribbonHost.querySelectorAll('[data-pdf-tab]').forEach((b) => {
       b.onclick = () => {
         st.activeTab = b.dataset.pdfTab;

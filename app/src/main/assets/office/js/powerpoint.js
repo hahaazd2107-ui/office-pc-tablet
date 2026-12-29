@@ -167,7 +167,7 @@
       notesCollapsed: false, sorterMode: false, slideIdx: 0, selectedElId: null, selectedElIds: [], editingElId: null,
       zoom: 100, docId: null, undoStack: [], redoStack: [], lastJson: '',
       presenterTimerSec: 0, presenterRunning: false, presenterInterval: null,
-      inkHandle: null
+      inkHandle: null, smartLayoutBanner: null
     };
   }
   let state = newState();
@@ -859,9 +859,12 @@
           colors: ch.colors || ['#185ABD', '#C43E1C', '#0F766E', '#F59E0B', '#6D28D9']
         };
         if (!nextChart.labels.length) nextChart.labels = ['A', 'B'];
-        if (existingEl) existingEl.chart = nextChart;
-        else { const el = S().makeEl({ type: 'chart', x: 180, y: 120, w: 560, h: 330, chart: nextChart, anim: 'zoomIn' }); currentSlide(file).elements.push(el); setSelection([el.id]); }
-        commitChange(file); A().render();
+        if (existingEl) {
+          existingEl.chart = nextChart;
+          commitChange(file); A().render();
+        } else {
+          insertElementSmart(file, { type: 'chart', w: 480, h: 300, chart: nextChart, anim: 'zoomIn' }, { label: 'Biểu đồ' });
+        }
       }
     });
   }
@@ -1017,8 +1020,8 @@
             <button class="rbtn-sm" data-p-act="copyEl" ${selCount ? '' : 'disabled'} style="justify-content:flex-start;padding:0 6px;gap:4px;" title="Sao chép (Ctrl+C)">${window.icon('copy', 13)}<span>Sao chép</span></button>
           </div>
           <div class="ribbon-group-cols" style="gap:2px;">
-            <button class="rbtn-sm" data-p-act="copyStyle" ${sel ? '' : 'disabled'} style="justify-content:flex-start;padding:0 6px;gap:4px;" title="Sao chép kiểu dáng (Ctrl+Alt+C)">${window.icon('brush', 13)}<span>Chép kiểu</span></button>
-            <button class="rbtn-sm" data-p-act="pasteStyle" ${selCount ? '' : 'disabled'} style="justify-content:flex-start;padding:0 6px;gap:4px;" title="Dán kiểu dáng (Ctrl+Alt+V)">${window.icon('paste', 13)}<span>Dán kiểu</span></button>
+            <button class="rbtn-sm" data-p-act="copyStyle" data-touch-secondary="1" ${sel ? '' : 'disabled'} style="justify-content:flex-start;padding:0 6px;gap:4px;" title="Sao chép kiểu dáng (Ctrl+Alt+C)">${window.icon('brush', 13)}<span>Chép kiểu</span></button>
+            <button class="rbtn-sm" data-p-act="pasteStyle" data-touch-secondary="1" ${selCount ? '' : 'disabled'} style="justify-content:flex-start;padding:0 6px;gap:4px;" title="Dán kiểu dáng (Ctrl+Alt+V)">${window.icon('paste', 13)}<span>Dán kiểu</span></button>
           </div>
         </div><div class="ribbon-group-label">Bộ nhớ tạm</div></div>
         <div class="ribbon-group"><div class="ribbon-group-content">
@@ -1051,15 +1054,15 @@
             <button class="rbtn-sm ${sel && sel.align === 'left' ? 'active' : ''}" data-p-align="left" ${canFmtTxt ? '' : 'disabled'}>${window.icon('alignL', 14)}</button>
             <button class="rbtn-sm ${sel && sel.align === 'center' ? 'active' : ''}" data-p-align="center" ${canFmtTxt ? '' : 'disabled'}>${window.icon('alignC', 14)}</button>
             <button class="rbtn-sm ${sel && sel.align === 'right' ? 'active' : ''}" data-p-align="right" ${canFmtTxt ? '' : 'disabled'}>${window.icon('alignR', 14)}</button>
-            <button class="rbtn-sm ${sel && sel.flipX ? 'active' : ''}" data-p-act="flipX" ${sel ? '' : 'disabled'} title="Lật ngang">${window.icon('flipH', 14)}</button>
-            <button class="rbtn-sm ${sel && sel.flipY ? 'active' : ''}" data-p-act="flipY" ${sel ? '' : 'disabled'} title="Lật dọc">${window.icon('flipV', 14)}</button>
-            <button class="rbtn-sm ${sel && sel.locked ? 'active' : ''}" data-p-act="toggleLock" ${sel ? '' : 'disabled'} title="Khóa vị trí">${window.icon(sel && sel.locked ? 'lock' : 'unlock', 14)}</button>
+            <button class="rbtn-sm ${sel && sel.flipX ? 'active' : ''}" data-p-act="flipX" data-touch-secondary="1" ${sel ? '' : 'disabled'} title="Lật ngang">${window.icon('flipH', 14)}</button>
+            <button class="rbtn-sm ${sel && sel.flipY ? 'active' : ''}" data-p-act="flipY" data-touch-secondary="1" ${sel ? '' : 'disabled'} title="Lật dọc">${window.icon('flipV', 14)}</button>
+            <button class="rbtn-sm ${sel && sel.locked ? 'active' : ''}" data-p-act="toggleLock" data-touch-secondary="1" ${sel ? '' : 'disabled'} title="Khóa vị trí">${window.icon(sel && sel.locked ? 'lock' : 'unlock', 14)}</button>
           </div>
         </div><div class="ribbon-group-label">Phông chữ, Lật &amp; Khóa</div></div>
         <div class="ribbon-group"><div class="ribbon-group-content">
           <button class="rbtn-lg" data-p-act="playAll" style="color:var(--ppt-orange);">${window.icon('play', 21)}<span>Trình chiếu</span></button>
           <button class="rbtn-lg ${state.showInspector ? 'active' : ''}" data-p-act="toggleInsp">${window.icon('panelRight', 20)}<span>Thuộc tính</span></button>
-          <button class="rbtn-lg" data-p-act="focusMode">${window.icon('focus', 20)}<span>Tập trung</span></button>
+          <button class="rbtn-lg" data-p-act="focusMode" data-touch-secondary="1">${window.icon('focus', 20)}<span>Tập trung</span></button>
           <button class="rbtn-lg" data-p-act="aiOutline" title="AI tạo dàn ý Slide (Ctrl+Shift+G)">${window.icon('ai', 19)}<span>Dàn ý AI</span></button>
         </div><div class="ribbon-group-label">Xem &amp; Trợ lý</div></div>`;
     } else if (state.activeTab === 'insert') {
@@ -1075,16 +1078,16 @@
           <button class="rbtn-lg" data-p-act="addChart">${window.icon('chart', 20)}<span>Biểu đồ<br>SVG</span></button>
         </div><div class="ribbon-group-label">Dữ liệu &amp; Sơ đồ</div></div>
         <div class="ribbon-group"><div class="ribbon-group-content">
-          <button class="rbtn-lg" data-p-act="drawPad">${window.icon('pen', 20)}<span>Vẽ tay<br>Bút Lenovo</span></button>
+          <button class="rbtn-lg" data-p-act="drawPad" data-touch-secondary="1">${window.icon('pen', 20)}<span>Vẽ tay<br>Bút Lenovo</span></button>
           <button class="rbtn-lg" data-p-act="addQr">${window.icon('qr', 20)}<span>Mã QR<br>Offline</span></button>
-          <button class="rbtn-lg" data-p-act="addSlideNum">${window.icon('header', 20)}<span>Số trang</span></button>
+          <button class="rbtn-lg" data-p-act="addSlideNum" data-touch-secondary="1">${window.icon('header', 20)}<span>Số trang</span></button>
           <button class="rbtn-lg" data-p-act="aiOutline">${window.icon('ai', 20)}<span>AI Dàn ý<br>Slide</span></button>
         </div><div class="ribbon-group-label">Công cụ Tablet</div></div>`;
     } else if (state.activeTab === 'design') {
       body = `
         <div class="ribbon-group"><div class="ribbon-group-content" style="gap:5px;">
-          ${S().PPT_THEMES.map((t) => `<button data-p-theme="${t.id}" title="${t.name}" style="width:48px;height:44px;border-radius:6px;background:${t.bgGrad};border:2px solid ${file.pptData.themeId === t.id ? '#C43E1C' : 'var(--border)'};display:flex;align-items:flex-end;padding:4px;"><span style="width:100%;height:5px;border-radius:2px;background:${t.primary};"></span></button>`).join('')}
-        </div><div class="ribbon-group-label">Chủ đề Office (10 mẫu)</div></div>
+          ${S().PPT_THEMES.map((t) => `<button data-p-theme="${t.id}" title="${t.name}" style="width:48px;height:44px;border-radius:6px;background:${t.bgGrad};border:2px solid ${file.pptData.themeId === t.id ? '#D97706' : 'var(--border)'};display:flex;align-items:flex-end;padding:4px;"><span style="width:100%;height:5px;border-radius:2px;background:${t.primary};"></span></button>`).join('')}
+        </div><div class="ribbon-group-label">Chủ đề Gehihi Slides (10 mẫu)</div></div>
         <div class="ribbon-group"><div class="ribbon-group-cols">
           <div class="ribbon-row">
             <input type="color" id="p-bg-color" value="${sl.bg || '#FFFFFF'}" style="width:30px;height:25px;border:none;cursor:pointer;" title="Màu nền">
@@ -1136,13 +1139,13 @@
           <button class="rbtn-lg" data-p-act="presenter">${window.icon('presenter', 22)}<span>Chế độ<br>Diễn giả</span></button>
         </div><div class="ribbon-group-label">Bắt đầu trình chiếu</div></div>
         <div class="ribbon-group"><div class="ribbon-group-content">
-          <button class="rbtn-lg ${state.sorterMode ? 'active' : ''}" data-p-act="toggleSorter">${window.icon('sorter', 20)}<span>Sắp xếp<br>Slide</span></button>
-          <button class="rbtn-lg" data-p-act="toggleHide">${window.icon('eyeOff', 20)}<span>${sl.hidden ? 'Hiện Slide' : 'Ẩn Slide'}</span></button>
-          <button class="rbtn-lg" data-p-act="versions">${window.icon('history', 20)}<span>Lịch sử<br>phiên bản</span></button>
+          <button class="rbtn-lg ${state.sorterMode ? 'active' : ''}" data-p-act="toggleSorter" data-touch-secondary="1">${window.icon('sorter', 20)}<span>Sắp xếp<br>Slide</span></button>
+          <button class="rbtn-lg" data-p-act="toggleHide" data-touch-secondary="1">${window.icon('eyeOff', 20)}<span>${sl.hidden ? 'Hiện Slide' : 'Ẩn Slide'}</span></button>
+          <button class="rbtn-lg" data-p-act="versions" data-touch-secondary="1">${window.icon('history', 20)}<span>Lịch sử<br>phiên bản</span></button>
           <button class="rbtn-lg" data-p-act="exportPdf">${window.icon('pdf', 20)}<span>Xuất PDF</span></button>
           <button class="rbtn-lg" data-p-act="exportPptx">${window.icon('pptBadge', 20)}<span>Xuất .pptx</span></button>
           <button class="rbtn-lg" data-p-act="exportMore">${window.icon('export', 20)}<span>Định dạng khác…</span></button>
-          <button class="rbtn-lg" data-p-act="exportHtml">${window.icon('export', 20)}<span>Xuất HTML</span></button>
+          <button class="rbtn-lg" data-p-act="exportHtml" data-touch-secondary="1">${window.icon('export', 20)}<span>Xuất HTML</span></button>
         </div><div class="ribbon-group-label">Quản lý &amp; Xuất</div></div>`;
     }
 
@@ -1152,6 +1155,7 @@
           <button class="ribbon-file-btn" id="ribbon-open-file">Tệp</button>
           ${tabs.map((t) => `<button class="ribbon-tab ${state.activeTab === t.id ? 'active' : ''}" data-p-tab="${t.id}">${t.label}</button>`).join('')}
           <div class="ribbon-tab-spacer"></div>
+          ${A().renderTouchModeRibbonBtn ? A().renderTouchModeRibbonBtn() : ''}
           <button class="ribbon-collapse-btn" id="p-ribbon-toggle">${window.icon(state.ribbonCollapsed ? 'chevronDown' : 'chevronUp', 16)}</button>
         </div>
         <div class="ribbon-body ${state.ribbonCollapsed ? 'collapsed' : ''}">${body}</div>
@@ -1339,6 +1343,13 @@
             <div class="ppt-notes-head"><span>Ghi chú diễn giả (Speaker Notes)</span><span>${state.notesCollapsed ? '▲ Mở' : '▼ Thu'}</span></div>
             ${state.notesCollapsed ? '' : `<textarea placeholder="Nhập ghi chú gợi ý cho người thuyết trình...">${S().escHtml(sl.notes || '')}</textarea>`}
           </div>
+          ${state.smartLayoutBanner && sl.elements.some((x) => x.id === state.smartLayoutBanner.elId) ? `
+            <div class="ppt-smart-layout-bar" id="ppt-smart-layout-bar">
+              <span class="slb-msg">Slide đang khá chật để đặt ${S().escHtml(state.smartLayoutBanner.kindLabel || 'đối tượng')} không đè chữ:</span>
+              <button type="button" class="btn btn-sm btn-primary" data-slb-act="twoCol">${window.icon('layoutCols', 14)} Chuyển sang layout 2 cột</button>
+              <button type="button" class="btn btn-sm" data-slb-act="newSlide">${window.icon('plus', 14)} Tạo Slide trắng mới</button>
+              <button type="button" class="icon-act" style="width:26px;height:26px;" data-slb-act="dismiss" title="Đóng gợi ý">${window.icon('close', 13)}</button>
+            </div>` : ''}
         </section>
         ${renderInspector(file)}
       </div>`;
@@ -1402,6 +1413,7 @@
     host.innerHTML = renderRibbon(file);
     host.querySelectorAll('.ribbon-body button').forEach((b) => { b.onpointerdown = (e) => e.preventDefault(); });
     bindEvents(host, file, getDims(file));
+    if (A().setupRibbonTouchOverflow) A().setupRibbonTouchOverflow(host);
   }
 
   function fitStage(file, paneEl) {
@@ -1487,8 +1499,276 @@
     return 100;
   }
 
-  /* ==================== SMART MAGNETIC ALIGNMENT GUIDES (v4.0) ==================== */
-  const SNAP = 7;
+  /* ==================== SMART LAYOUT ANTI-OVERLAP ENGINE (v7.2) ==================== */
+  function isForegroundObstacle(el) {
+    if (!el || el.hidden) return false;
+    if (el.type === 'shape' && !el.text && el.opacity != null && el.opacity <= 0.3) return false;
+    return true;
+  }
+
+  function rectsOverlap(a, b, pad = 0) {
+    return a.x < b.x + b.w + pad && a.x + a.w + pad > b.x && a.y < b.y + b.h + pad && a.y + a.h + pad > b.y;
+  }
+
+  function findSmartPlacement(sl, reqW, reqH, dims, opts = {}) {
+    const padX = 44, padTop = 36, padBottom = 36, gap = 16;
+    const minX = padX, maxX = dims.w - padX;
+    const minY = padTop, maxY = dims.h - padBottom;
+    const obstacles = (sl.elements || []).filter(isForegroundObstacle);
+
+    if (!obstacles.length) {
+      return {
+        x: Math.round((dims.w - reqW) / 2),
+        y: Math.round((dims.h - reqH) / 2),
+        w: reqW,
+        h: reqH,
+        crowded: false
+      };
+    }
+
+    const clampX = (v) => Math.max(minX, Math.min(maxX, v));
+    const clampY = (v) => Math.max(minY, Math.min(maxY, v));
+    const xSet = new Set([minX, maxX]);
+    const ySet = new Set([minY, maxY]);
+    obstacles.forEach((o) => {
+      xSet.add(Math.round(clampX(o.x - gap)));
+      xSet.add(Math.round(clampX(o.x + o.w + gap)));
+      ySet.add(Math.round(clampY(o.y - gap)));
+      ySet.add(Math.round(clampY(o.y + o.h + gap)));
+    });
+    const xs = Array.from(xSet).sort((a, b) => a - b);
+    const ys = Array.from(ySet).sort((a, b) => a - b);
+    const nx = xs.length - 1, ny = ys.length - 1;
+
+    // Occupancy matrix across coordinate-compressed grid
+    const occ = [];
+    for (let r = 0; r < ny; r++) {
+      const row = [];
+      const cy = (ys[r] + ys[r + 1]) / 2;
+      for (let c = 0; c < nx; c++) {
+        const cx = (xs[c] + xs[c + 1]) / 2;
+        let hit = false;
+        for (let i = 0; i < obstacles.length; i++) {
+          const o = obstacles[i];
+          if (cx > o.x - gap + 0.5 && cx < o.x + o.w + gap - 0.5 && cy > o.y - gap + 0.5 && cy < o.y + o.h + gap - 0.5) {
+            hit = true;
+            break;
+          }
+        }
+        row.push(hit ? 1 : 0);
+      }
+      occ.push(row);
+    }
+
+    const minW = opts.keepSquare ? Math.min(reqW, 130) : Math.max(160, Math.round(reqW * 0.56));
+    const minH = opts.keepSquare ? Math.min(reqH, 130) : Math.max(120, Math.round(reqH * 0.56));
+
+    let bestFull = null;
+    let bestFullScore = -Infinity;
+    let bestFit = null;
+    let bestFitScore = -Infinity;
+
+    for (let r1 = 0; r1 < ny; r1++) {
+      const blockedCol = new Array(nx).fill(0);
+      for (let r2 = r1; r2 < ny; r2++) {
+        for (let c = 0; c < nx; c++) if (occ[r2][c]) blockedCol[c] = 1;
+        let c1 = 0;
+        while (c1 < nx) {
+          if (blockedCol[c1]) { c1++; continue; }
+          let c2 = c1;
+          while (c2 < nx && !blockedCol[c2]) c2++;
+          const rx = xs[c1], ry = ys[r1], rw = xs[c2] - rx, rh = ys[r2 + 1] - ry;
+          if (rw >= minW && rh >= minH) {
+            const belowTitleBonus = ry >= 100 ? 40000 : 0;
+            const centerBonus = -Math.abs((rx + rw / 2) - dims.w * 0.52) * 18;
+            if (rw >= reqW && rh >= reqH) {
+              const score = belowTitleBonus + (rw * rh * 0.25) + centerBonus;
+              if (score > bestFullScore) {
+                bestFullScore = score;
+                bestFull = { x: rx, y: ry, w: rw, h: rh };
+              }
+            } else {
+              const areaScore = belowTitleBonus + rw * rh + centerBonus;
+              if (areaScore > bestFitScore) {
+                bestFitScore = areaScore;
+                bestFit = { x: rx, y: ry, w: rw, h: rh };
+              }
+            }
+          }
+          c1 = c2 + 1;
+        }
+      }
+    }
+
+    if (bestFull) {
+      return {
+        x: Math.round(bestFull.x + (bestFull.w - reqW) / 2),
+        y: Math.round(bestFull.y + (bestFull.h - reqH) / 2),
+        w: reqW,
+        h: reqH,
+        crowded: false
+      };
+    }
+
+    if (bestFit) {
+      let fitW = Math.min(reqW, bestFit.w);
+      let fitH = Math.min(reqH, bestFit.h);
+      if (opts.keepSquare) {
+        const s = Math.min(fitW, fitH);
+        fitW = s; fitH = s;
+      } else if (opts.keepAspect && reqW > 0 && reqH > 0) {
+        const k = Math.min(fitW / reqW, fitH / reqH);
+        fitW = reqW * k; fitH = reqH * k;
+      }
+      fitW = Math.round(fitW);
+      fitH = Math.round(fitH);
+      return {
+        x: Math.round(bestFit.x + (bestFit.w - fitW) / 2),
+        y: Math.round(bestFit.y + (bestFit.h - fitH) / 2),
+        w: fitW,
+        h: fitH,
+        crowded: false,
+        autoScaled: true
+      };
+    }
+
+    // Slide is crowded -> place compact preview & surface Smart Layout banner
+    const cw = Math.min(reqW, 420);
+    const ch = Math.min(reqH, 240);
+    return {
+      x: Math.round((dims.w - cw) / 2),
+      y: Math.round((dims.h - ch) / 2),
+      w: cw,
+      h: ch,
+      crowded: true
+    };
+  }
+
+  function insertElementSmart(file, elSpec, meta = {}) {
+    use(file);
+    const sl = currentSlide(file);
+    const dims = getDims(file);
+    const hadObstacles = (sl.elements || []).some(isForegroundObstacle);
+    const pos = findSmartPlacement(sl, elSpec.w, elSpec.h, dims, meta);
+    const el = S().makeEl({ ...elSpec, x: pos.x, y: pos.y, w: pos.w, h: pos.h });
+    sl.elements.push(el);
+    setSelection([el.id]);
+    if (pos.crowded) {
+      state.smartLayoutBanner = {
+        elId: el.id,
+        kindLabel: meta.label || 'đối tượng',
+        reqW: elSpec.w,
+        reqH: elSpec.h,
+        keepAspect: !!meta.keepAspect,
+        keepSquare: !!meta.keepSquare
+      };
+      A().toast(`Slide đã chật — đã hiển thị gợi ý Layout 2 cột hoặc Tạo Slide mới.`);
+    } else {
+      state.smartLayoutBanner = null;
+      if (hadObstacles) {
+        A().toast(`Đã tự động đặt ${meta.label || 'đối tượng'} vào vùng trống không đè chữ.`);
+      }
+    }
+    commitChange(file);
+    A().render();
+    return el;
+  }
+
+  function applyTwoColumnReflow(file, elId) {
+    use(file);
+    const sl = currentSlide(file);
+    const dims = getDims(file);
+    const newEl = sl.elements.find((x) => x.id === elId);
+    if (!newEl) { state.smartLayoutBanner = null; A().render(); return; }
+    const banner = state.smartLayoutBanner || { reqW: newEl.w, reqH: newEl.h };
+
+    const headerEls = sl.elements.filter((o) =>
+      o !== newEl && isForegroundObstacle(o) && (o.y + o.h <= 145 || (o.y <= 55 && o.h <= 16))
+    );
+    const headerSet = new Set(headerEls);
+    const bodyTop = headerEls.length
+      ? Math.min(156, Math.max(110, Math.max(...headerEls.map((h) => h.y + h.h)) + 16))
+      : 52;
+    const leftEls = sl.elements.filter((o) => o !== newEl && isForegroundObstacle(o) && !headerSet.has(o));
+
+    const colGap = 24;
+    const usableW = dims.w - 88 - colGap;
+    const leftCol = { x: 44, y: bodyTop, w: Math.round(usableW * 0.48), h: dims.h - bodyTop - 36 };
+    const rightCol = { x: leftCol.x + leftCol.w + colGap, y: bodyTop, w: usableW - Math.round(usableW * 0.48), h: dims.h - bodyTop - 36 };
+
+    if (leftEls.length) {
+      const bx = Math.min(...leftEls.map((o) => o.x));
+      const by = Math.min(...leftEls.map((o) => o.y));
+      const bMaxX = Math.max(...leftEls.map((o) => o.x + o.w));
+      const bMaxY = Math.max(...leftEls.map((o) => o.y + o.h));
+      const bw = Math.max(1, bMaxX - bx);
+      const bh = Math.max(1, bMaxY - by);
+      const sx = leftCol.w / bw;
+      const sy = leftCol.h / bh;
+      const fontScale = Math.max(0.62, Math.min(1.0, Math.min(sx, sy)));
+      leftEls.forEach((o) => {
+        o.x = Math.round(leftCol.x + (o.x - bx) * sx);
+        o.y = Math.round(leftCol.y + (o.y - by) * sy);
+        o.w = Math.max(24, Math.round(o.w * sx));
+        o.h = Math.max(16, Math.round(o.h * sy));
+        if (typeof o.fontSize === 'number' && o.fontSize > 0) {
+          o.fontSize = Math.max(11, Math.round(o.fontSize * fontScale));
+        }
+      });
+    }
+
+    let nw = Math.min(banner.reqW || newEl.w, rightCol.w);
+    let nh = Math.min(banner.reqH || newEl.h, rightCol.h);
+    if (banner.keepSquare) {
+      const s = Math.min(nw, nh);
+      nw = s; nh = s;
+    } else if (banner.keepAspect && banner.reqW > 0 && banner.reqH > 0) {
+      const k = Math.min(nw / banner.reqW, nh / banner.reqH);
+      nw = banner.reqW * k; nh = banner.reqH * k;
+    } else {
+      nw = rightCol.w;
+      nh = Math.min(rightCol.h, Math.max(180, Math.round((banner.reqH || newEl.h) * (rightCol.w / Math.max(1, banner.reqW || newEl.w)))));
+    }
+    newEl.w = Math.round(nw);
+    newEl.h = Math.round(nh);
+    newEl.x = Math.round(rightCol.x + (rightCol.w - newEl.w) / 2);
+    newEl.y = Math.round(rightCol.y + (rightCol.h - newEl.h) / 2);
+
+    state.smartLayoutBanner = null;
+    setSelection([newEl.id]);
+    commitChange(file);
+    A().render();
+    A().toast('Đã chuyển Slide sang layout 2 cột gọn gàng, không đè chữ.');
+  }
+
+  function moveElementToNewSlide(file, elId) {
+    use(file);
+    const pd = file.pptData;
+    const curSl = currentSlide(file);
+    const dims = getDims(file);
+    const idx = curSl.elements.findIndex((x) => x.id === elId);
+    if (idx < 0) { state.smartLayoutBanner = null; A().render(); return; }
+    const [newEl] = curSl.elements.splice(idx, 1);
+    const banner = state.smartLayoutBanner || { reqW: newEl.w, reqH: newEl.h };
+    const reqW = Math.min(dims.w - 88, banner.reqW || newEl.w);
+    const reqH = Math.min(dims.h - 88, banner.reqH || newEl.h);
+    newEl.w = Math.round(reqW);
+    newEl.h = Math.round(reqH);
+    newEl.x = Math.round((dims.w - newEl.w) / 2);
+    newEl.y = Math.round((dims.h - newEl.h) / 2);
+
+    const freshSlide = S().makeSlide({ bg: curSl.bg || '#FFFFFF', bgGrad: curSl.bgGrad || '', elements: [newEl] });
+    pd.slides.splice(state.slideIdx + 1, 0, freshSlide);
+    state.slideIdx += 1;
+    state.smartLayoutBanner = null;
+    setSelection([newEl.id]);
+    commitChange(file);
+    A().render();
+    A().toast('Đã tạo Slide trắng mới và đặt đối tượng ngay giữa trang.');
+  }
+
+  /* ==================== SMART MAGNETIC ALIGNMENT GUIDES (BLUE #2563EB) ==================== */
+  const SNAP = 8;
   function computeSnap(el, nx, ny, others, dims) {
     const xs = [0, dims.w / 2, dims.w], ys = [0, dims.h / 2, dims.h];
     others.forEach((o) => { xs.push(o.x, o.x + o.w / 2, o.x + o.w); ys.push(o.y, o.y + o.h / 2, o.y + o.h); });
@@ -1503,8 +1783,24 @@
       return res;
     };
     const guides = { v: [], h: [], space: [] };
-    const bx = best(nx, el.w, xs); if (bx) { nx += bx.d; guides.v.push(bx.line); }
-    const by = best(ny, el.h, ys); if (by) { ny += by.d; guides.h.push(by.line); }
+    const bx = best(nx, el.w, xs);
+    if (bx) {
+      nx += bx.d;
+      const vSet = new Set([Math.round(bx.line * 10) / 10]);
+      [nx, nx + el.w / 2, nx + el.w].forEach((edge) => {
+        xs.forEach((t) => { if (Math.abs(edge - t) <= 0.6) vSet.add(Math.round(t * 10) / 10); });
+      });
+      guides.v = Array.from(vSet);
+    }
+    const by = best(ny, el.h, ys);
+    if (by) {
+      ny += by.d;
+      const hSet = new Set([Math.round(by.line * 10) / 10]);
+      [ny, ny + el.h / 2, ny + el.h].forEach((edge) => {
+        ys.forEach((t) => { if (Math.abs(edge - t) <= 0.6) hSet.add(Math.round(t * 10) / 10); });
+      });
+      guides.h = Array.from(hSet);
+    }
 
     const overlapY = (o) => o.y < ny + el.h && o.y + o.h > ny;
     const row = others.filter(overlapY).sort((a, b) => a.x - b.x);
@@ -1555,8 +1851,8 @@
     g.v.forEach((x) => add(`<div class="smart-guide-v" style="left:${x}px"></div>`));
     g.h.forEach((y) => add(`<div class="smart-guide-h" style="top:${y}px"></div>`));
     g.space.forEach((sp) => {
-      if (sp.x1 != null) add(`<div class="smart-space-line" style="left:${sp.x1}px;top:${sp.y - 1}px;width:${Math.max(1, sp.x2 - sp.x1)}px;height:2px;background:#EC4899;"><span class="smart-space-pill">${sp.val}</span></div>`);
-      else add(`<div class="smart-space-line" style="top:${sp.y1}px;left:${sp.x - 1}px;height:${Math.max(1, sp.y2 - sp.y1)}px;width:2px;background:#EC4899;"><span class="smart-space-pill">${sp.val}</span></div>`);
+      if (sp.x1 != null) add(`<div class="smart-space-line" style="left:${sp.x1}px;top:${sp.y - 1}px;width:${Math.max(1, sp.x2 - sp.x1)}px;height:2px;background:#2563EB;"><span class="smart-space-pill">${sp.val}</span></div>`);
+      else add(`<div class="smart-space-line" style="top:${sp.y1}px;left:${sp.x - 1}px;height:${Math.max(1, sp.y2 - sp.y1)}px;width:2px;background:#2563EB;"><span class="smart-space-pill">${sp.val}</span></div>`);
     });
   }
 
@@ -1719,11 +2015,21 @@
             snapDx = nx - orig.x;
             snapDy = ny - orig.y;
           } else {
-            if (state.showGrid) {
-              snapDx = Math.round(dx / 20) * 20;
-              snapDy = Math.round(dy / 20) * 20;
+            const minOX = Math.min(...movingEls.map((m) => m.origX));
+            const minOY = Math.min(...movingEls.map((m) => m.origY));
+            const maxOX = Math.max(...movingEls.map((m) => m.origX + m.el.w));
+            const maxOY = Math.max(...movingEls.map((m) => m.origY + m.el.h));
+            const gw = maxOX - minOX, gh = maxOY - minOY;
+            let nx = minOX + dx, ny = minOY + dy;
+            if (state.showGrid) { nx = Math.round(nx / 20) * 20; ny = Math.round(ny / 20) * 20; }
+            if (ev.altKey && !startWithAlt) {
+              drawGuides(canvas, { v: [], h: [], space: [] });
+            } else {
+              const sn = computeSnap({ w: gw, h: gh }, nx, ny, others, dims);
+              nx = sn.x; ny = sn.y; drawGuides(canvas, sn.guides);
             }
-            drawGuides(canvas, { v: [], h: [], space: [] });
+            snapDx = nx - minOX;
+            snapDy = ny - minOY;
           }
 
           movingEls.forEach((m) => {
@@ -1745,6 +2051,27 @@
           if (mode.includes('s')) h = Math.max(16, orig.h + dy);
           if (mode.includes('w')) { const nw = Math.max(30, orig.w - dx); x = orig.x + (orig.w - nw); w = nw; }
           if (mode.includes('n')) { const nh = Math.max(16, orig.h - dy); y = orig.y + (orig.h - nh); h = nh; }
+
+          // Snap dragged edges to slide center & other objects with blue guides
+          const rg = { v: [], h: [], space: [] };
+          const xsT = [0, dims.w / 2, dims.w];
+          const ysT = [0, dims.h / 2, dims.h];
+          others.forEach((o) => { xsT.push(o.x, o.x + o.w / 2, o.x + o.w); ysT.push(o.y, o.y + o.h / 2, o.y + o.h); });
+          if (mode.includes('e')) {
+            const hit = xsT.find((t) => Math.abs((x + w) - t) <= SNAP);
+            if (hit != null && hit - x >= 30) { w = hit - x; rg.v.push(hit); }
+          } else if (mode.includes('w')) {
+            const hit = xsT.find((t) => Math.abs(x - t) <= SNAP);
+            if (hit != null && (orig.x + orig.w - hit) >= 30) { w = orig.x + orig.w - hit; x = hit; rg.v.push(hit); }
+          }
+          if (mode.includes('s')) {
+            const hit = ysT.find((t) => Math.abs((y + h) - t) <= SNAP);
+            if (hit != null && hit - y >= 16) { h = hit - y; rg.h.push(hit); }
+          } else if (mode.includes('n')) {
+            const hit = ysT.find((t) => Math.abs(y - t) <= SNAP);
+            if (hit != null && (orig.y + orig.h - hit) >= 16) { h = orig.y + orig.h - hit; y = hit; rg.h.push(hit); }
+          }
+          drawGuides(canvas, rg);
 
           // Shift + Corner Resize locks aspect ratio
           const isCorner = mode.length === 2;
@@ -2302,16 +2629,16 @@
       case 'pasteStyle': pasteStyle(file); break;
       case 'newSlide': promptNewSlideLayout(file); break;
       case 'dupSlide': { const c = JSON.parse(JSON.stringify(sl)); c.id = S().uid('sl'); c.elements.forEach((x) => { x.id = S().uid('el'); }); pd.slides.splice(state.slideIdx + 1, 0, c); state.slideIdx++; clearSelection(); commitChange(file); A().render(); break; }
-      case 'delSlide': if (pd.slides.length <= 1) { A().toast('Phải giữ ít nhất 1 slide.'); break; } pd.slides.splice(state.slideIdx, 1); state.slideIdx = Math.max(0, state.slideIdx - 1); clearSelection(); commitChange(file); A().render(); break;
+      case 'delSlide': if (pd.slides.length <= 1) { A().toast('Phải giữ ít nhất 1 slide.'); break; } pd.slides.splice(state.slideIdx, 1); state.slideIdx = Math.max(0, state.slideIdx - 1); state.smartLayoutBanner = null; clearSelection(); commitChange(file); A().render(); break;
       case 'moveSlideUp': if (state.slideIdx > 0) { const [m] = pd.slides.splice(state.slideIdx, 1); pd.slides.splice(state.slideIdx - 1, 0, m); state.slideIdx--; commitChange(file); A().render(); } break;
       case 'moveSlideDown': if (state.slideIdx < pd.slides.length - 1) { const [m] = pd.slides.splice(state.slideIdx, 1); pd.slides.splice(state.slideIdx + 1, 0, m); state.slideIdx++; commitChange(file); A().render(); } break;
       case 'addText': { const t = S().makeEl({ type: 'text', x: 260, y: 210, w: 440, h: 100, text: 'Nhấn đúp để nhập chữ...', fontSize: 28, color: '#1F2937' }); sl.elements.push(t); setSelection([t.id]); commitChange(file); A().render(); break; }
       case 'addShape': promptShapePicker(file); break;
       case 'addSmartArt': promptSmartArt(file); break;
-      case 'addImage': S().pickImage((uri) => { const img = S().makeEl({ type: 'image', x: 260, y: 120, w: 420, h: 280, src: uri }); sl.elements.push(img); setSelection([img.id]); commitChange(file); A().render(); }); break;
-      case 'drawPad': T().openDrawingPad((png) => { const img = S().makeEl({ type: 'image', x: 240, y: 140, w: 440, h: 190, src: png }); sl.elements.push(img); setSelection([img.id]); commitChange(file); A().render(); }); break;
-      case 'addQr': T().openQrModal((uri) => { const img = S().makeEl({ type: 'image', x: 730, y: 310, w: 180, h: 180, src: uri }); sl.elements.push(img); setSelection([img.id]); commitChange(file); A().render(); }); break;
-      case 'addTable': { const tbl = S().makeEl({ type: 'table', x: 160, y: 150, w: 640, h: 220, table: { rows: [['Hạng mục', 'Quý I', 'Quý II', 'Ghi chú'], ['Mục tiêu', '100', '120', 'Đúng tiến độ'], ['Thực hiện', '108', '132', 'Vượt kế hoạch']], headerBg: '#C43E1C', headerColor: '#FFFFFF' } }); sl.elements.push(tbl); setSelection([tbl.id]); commitChange(file); A().render(); break; }
+      case 'addImage': S().pickImage((uri) => { insertElementSmart(file, { type: 'image', w: 400, h: 260, src: uri }, { label: 'Hình ảnh', keepAspect: true }); }); break;
+      case 'drawPad': T().openDrawingPad((png) => { insertElementSmart(file, { type: 'image', w: 400, h: 190, src: png }, { label: 'Hình vẽ tay', keepAspect: true }); }); break;
+      case 'addQr': T().openQrModal((uri) => { insertElementSmart(file, { type: 'image', w: 180, h: 180, src: uri }, { label: 'Mã QR', keepSquare: true }); }); break;
+      case 'addTable': insertElementSmart(file, { type: 'table', w: 580, h: 220, table: { rows: [['Hạng mục', 'Quý I', 'Quý II', 'Ghi chú'], ['Mục tiêu', '100', '120', 'Đúng tiến độ'], ['Thực hiện', '108', '132', 'Vượt kế hoạch']], headerBg: '#D97706', headerColor: '#FFFFFF' } }, { label: 'Bảng biểu' }); break;
       case 'addChart': promptChartModal(file, null); break;
       case 'addSlideNum': { const num = S().makeEl({ type: 'text', x: dims.w - 110, y: dims.h - 46, w: 90, h: 32, text: `${state.slideIdx + 1} / ${pd.slides.length}`, fontSize: 14, color: '#64748B', align: 'right' }); sl.elements.push(num); setSelection([num.id]); commitChange(file); A().render(); break; }
       case 'dupEl': {
@@ -2325,6 +2652,7 @@
           const delIds = new Set(selList.filter((x) => !x.locked).map((x) => x.id));
           if (!delIds.size) { A().toast('Đối tượng đang bị khóa.'); break; }
           sl.elements = sl.elements.filter((x) => !delIds.has(x.id));
+          if (state.smartLayoutBanner && delIds.has(state.smartLayoutBanner.elId)) state.smartLayoutBanner = null;
           clearSelection(); commitChange(file); A().render();
         }
         break;
@@ -2433,6 +2761,16 @@
     const rTog = container.querySelector('#p-ribbon-toggle');
     if (rTog) rTog.onclick = () => { use(file); st.ribbonCollapsed = !st.ribbonCollapsed; A().render(); };
     container.querySelectorAll('[data-p-act]').forEach((b) => { b.onclick = () => { use(file); runAction(b.dataset.pAct, file); }; });
+    container.querySelectorAll('[data-slb-act]').forEach((b) => {
+      b.onclick = () => {
+        use(file);
+        const act = b.dataset.slbAct;
+        const banner = st.smartLayoutBanner;
+        if (act === 'twoCol' && banner) applyTwoColumnReflow(file, banner.elId);
+        else if (act === 'newSlide' && banner) moveElementToNewSlide(file, banner.elId);
+        else { st.smartLayoutBanner = null; A().render(); }
+      };
+    });
 
     const sel = selectedEl(file);
     container.querySelectorAll('[data-p-fmt]').forEach((b) => { b.onclick = () => { use(file); if (sel) { sel[b.dataset.pFmt] = !sel[b.dataset.pFmt]; commitChange(file); A().render(); } }; });
@@ -2496,7 +2834,7 @@
 
     container.querySelectorAll('[data-go-slide]').forEach((r) => {
       const idx = Number(r.dataset.goSlide);
-      r.onclick = () => { use(file); st.slideIdx = idx; clearSelection(); A().render(); };
+      r.onclick = () => { use(file); st.slideIdx = idx; st.smartLayoutBanner = null; clearSelection(); A().render(); };
       r.oncontextmenu = (e) => {
         e.preventDefault();
         use(file);
@@ -2735,7 +3073,7 @@
       { label: 'Mở Chế độ Diễn giả (Presenter View)', group: 'Trình chiếu', icon: 'presenter', shortcut: 'Alt+F5', act: go('presenter') },
       { label: 'Sắp xếp Slide (lưới)', group: 'Slides', icon: 'sorter', act: go('toggleSorter') },
       { label: 'Lịch sử phiên bản', group: 'Tệp', icon: 'history', act: go('versions') },
-      { label: 'Xuất PowerPoint (.pptx)', group: 'Tệp', icon: 'pptBadge', keywords: 'export pptx powerpoint xuat', act: () => window.OfficeExport.exportAs(file, 'pptx') },
+      { label: 'Xuất Gehihi Slides (.pptx)', group: 'Tệp', icon: 'pptBadge', keywords: 'export pptx slides powerpoint xuat', act: () => window.OfficeExport.exportAs(file, 'pptx') },
       { label: 'Xuất sang định dạng khác (PNG, MD, TXT, HTML)', group: 'Tệp', icon: 'export', act: () => window.OfficeExport.openExportDialog(file) },
       { label: 'Xuất PDF', group: 'Tệp', icon: 'pdf', act: go('exportPdf') }
     ];
@@ -2749,6 +3087,7 @@
     setZoom, fitWidth, fitPage, pasteClipboardEntry,
     fitStage, renderSlideInner, buildPrintStage, handleShortcut,
     isOverlayOpen: () => !!(showOverlayEl || presenterOverlayEl),
-    exitOverlays, runAction, promptAiOutline, computeSnap
+    exitOverlays, runAction, promptAiOutline, computeSnap,
+    findSmartPlacement, insertElementSmart, applyTwoColumnReflow, moveElementToNewSlide
   };
 })();

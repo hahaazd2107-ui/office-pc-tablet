@@ -92,13 +92,13 @@
     }
     if (file.type === 'word') {
       const txt = S().stripTags((file.wordData && file.wordData.html) || '').slice(0, 180) || 'Tài liệu trống...';
-      return `<div class="tile-doc-mini"><div style="font-weight:700;color:#185ABD;font-size:6px;margin-bottom:3px;border-bottom:1px solid #DBEAFE;padding-bottom:2px;">${S().escHtml(file.title)}</div><div>${S().escHtml(txt)}</div></div>`;
+      return `<div class="tile-doc-mini"><div style="font-weight:700;color:#0D9488;font-size:6px;margin-bottom:3px;border-bottom:1px solid #CCFBF1;padding-bottom:2px;">${S().escHtml(file.title)}</div><div>${S().escHtml(txt)}</div></div>`;
     }
     if (file.type === 'pdf') {
       const pd = file.pdfData || S().defaultPdfData();
       const snip = (pd.textPreview || file.title || '').slice(0, 140);
-      return `<div class="tile-doc-mini" style="border-top:4px solid #B91C1C;">
-        <div style="display:flex;justify-content:space-between;align-items:center;font-weight:700;color:#B91C1C;font-size:6.5px;margin-bottom:3px;border-bottom:1px solid #FECACA;padding-bottom:2px;">
+      return `<div class="tile-doc-mini" style="border-top:4px solid #7E22CE;">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-weight:700;color:#7E22CE;font-size:6.5px;margin-bottom:3px;border-bottom:1px solid #E9D5FF;padding-bottom:2px;">
           <span>PDF</span><span>${pd.pageCount || 1} trang</span>
         </div>
         <div style="color:#334155;">${S().escHtml(snip)}</div>
@@ -139,12 +139,12 @@
         </button>
         ${navBtn('home', 'home', 'Trang chủ')}
         ${navBtn('frequent', 'pin', 'Ghim nhanh', freqCount)}
-        ${navBtn('templates', 'template', 'Kho mẫu PC', totalTpl)}
+        ${navBtn('templates', 'template', 'Kho mẫu Gehihi', totalTpl)}
         ${navBtn('files', 'folderLine', 'Tệp của tôi', activeFiles.length)}
         <div class="hub-nav-sep"></div>
         ${navBtn('word', 'wordBadge', 'Gehihi Docs', wordCount)}
         ${navBtn('ppt', 'pptBadge', 'Gehihi Slides', pptCount)}
-        ${navBtn('pdf', 'pdfBadge', 'Tài liệu PDF', pdfCount)}
+        ${navBtn('pdf', 'pdfBadge', 'Gehihi PDF', pdfCount)}
         <div class="hub-nav-sep"></div>
         ${navBtn('starred', 'star', 'Đã gắn sao', starCount)}
         ${navBtn('trash', 'trash', 'Thùng rác', trashCount)}
@@ -245,10 +245,10 @@
     const heroHtml = isHome && !q ? `
       <div class="hub-hero">
         <div class="hub-hero-brand">
-          <img src="img/gehihi-logo.png" class="hub-hero-avatar" alt="Gehihi Office PC v7.1">
+          <img src="img/gehihi-logo.png" class="hub-hero-avatar" alt="Gehihi Office PC v7.2">
           <div>
             <h2>${greetingText()}</h2>
-            <p>Gehihi Office PC v7.1 — Soạn thảo Docs, trình chiếu Slides &amp; xem PDF chuẩn máy tính.</p>
+            <p>Gehihi Office PC v7.2 — Soạn thảo Docs, trình chiếu Slides &amp; xem PDF tối ưu cho Lenovo Pencil.</p>
           </div>
         </div>
         <div class="hub-hero-stats">
@@ -261,19 +261,19 @@
 
     const quickHtml = isHome && !q ? `
       <div class="quick-new-strip">
-        <button class="quick-card" data-use-tpl="w-blank">${window.icon('wordBadge', 32)}<div class="quick-card-text"><strong>Tài liệu mới</strong><span>Khổ A4 chuẩn PC</span></div></button>
-        <button class="quick-card" data-use-tpl="w-cong-van">${window.icon('wordBadge', 32)}<div class="quick-card-text"><strong>Công văn NĐ 30</strong><span>Mẫu hành chính VN</span></div></button>
-        <button class="quick-card" data-use-tpl="p-blank">${window.icon('pptBadge', 32)}<div class="quick-card-text"><strong>Trình chiếu mới</strong><span>Slide tỉ lệ 16:9</span></div></button>
-        <button class="quick-card" data-hub-quick-url="1">${window.icon('cloudLink', 28)}<div class="quick-card-text"><strong>Mở từ liên kết</strong><span>Google Docs / Drive</span></div></button>
+        <button class="quick-card" data-bento="docs" data-use-tpl="w-blank">${window.icon('wordBadge', 36)}<div class="quick-card-text"><strong>Gehihi Docs mới</strong><span>Khổ A4 chuẩn PC</span></div></button>
+        <button class="quick-card" data-bento="slides" data-use-tpl="p-blank">${window.icon('pptBadge', 36)}<div class="quick-card-text"><strong>Gehihi Slides mới</strong><span>Slide tỉ lệ 16:9</span></div></button>
+        <button class="quick-card" data-bento="pdf" data-use-tpl="w-cong-van">${window.icon('inkBadge', 36)}<div class="quick-card-text"><strong>Công văn NĐ 30</strong><span>Mẫu hành chính VN</span></div></button>
+        <button class="quick-card" data-bento="link" data-hub-quick-url="1">${window.icon('aiBadge', 36)}<div class="quick-card-text"><strong>Mở từ liên kết</strong><span>Google Docs / Drive</span></div></button>
       </div>` : '';
 
     const titles = {
       home: 'Trang chủ Gehihi Office PC',
       frequent: 'Ghim nhanh (Frequently Used)',
-      files: 'Quản lý tệp (File Explorer)',
+      files: 'Quản lý tệp Gehihi Office',
       word: 'Tài liệu Gehihi Docs (.docx)',
       ppt: 'Bản trình chiếu Gehihi Slides (.pptx)',
-      pdf: 'Tài liệu PDF & Chú thích Bút Lenovo',
+      pdf: 'Gehihi PDF & Bút Lenovo',
       starred: 'Tài liệu đã gắn sao',
       trash: 'Thùng rác (Recycle Bin)'
     };
@@ -325,7 +325,7 @@
           <td><input type="checkbox" data-chk-file="${f.id}" ${state.selectedIds.has(f.id) ? 'checked' : ''}></td>
           <td><div class="file-cell-name" data-open-file="${f.id}">${window.icon(S().fileBadgeIcon(f.type), 22)}<span>${S().escHtml(f.title)}</span>${f.pinned ? window.icon('pinFill', 13) : ''}${f.pin ? window.icon('lock', 13) : ''}</div></td>
           <td>${renderTagPill(f.tag)}</td>
-          <td>${f.type === 'word' ? 'Gehihi Docs' : f.type === 'pdf' ? 'Tài liệu PDF' : 'Gehihi Slides'}</td>
+          <td>${f.type === 'word' ? 'Gehihi Docs' : f.type === 'pdf' ? 'Gehihi PDF' : 'Gehihi Slides'}</td>
           <td style="color:var(--text-muted);">${S().escHtml(folderName(ws, f.folderId))}</td>
           <td style="color:var(--text-muted);">${S().formatDate(f.updatedAt)}</td>
           <td style="color:var(--text-muted);">${S().formatBytes(f._size)}</td>
