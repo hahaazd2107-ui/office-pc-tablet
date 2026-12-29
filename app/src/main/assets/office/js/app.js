@@ -1,7 +1,7 @@
 /* ============================================================================
-   Gehihi Office PC v7.2 — 13-Inch Tablet Workstation Shell
-   Multi-Tab, Dual-Pane Resizable Split View, Ctrl+K Command Palette,
-   Onboarding, Tablet Touch Mode (44px), Gemini API (Free Tier), Version History
+   Gehihi Office PC v7.3 — 13-Inch Tablet Workstation Shell
+   Multi-Tab, Split View, Command Palette, Onboarding, Tablet Touch Mode (44px),
+   Pro Stylus Studio (Lasso, Shapes, 3-Mode Eraser, Quick Pen Box, Gestures)
    ============================================================================ */
 (function () {
   const S = () => window.OfficeStorage;
@@ -463,6 +463,7 @@
       { label: 'Bật / Tắt chế độ Tablet Touch Mode (chạm tay 44px)', group: 'Giao diện', icon: 'touchMode', keywords: 'touch tablet mode cham tay 44px', act: () => toggleTabletTouchMode() },
       { label: 'Mở màn hình Chào mừng / Cài đặt nhanh (Onboarding)', group: 'Gemini AI', icon: 'aiBadge', keywords: 'onboarding chao mung welcome setup', act: () => openOnboardingModal(true) },
       { label: 'Bật / Tắt Lớp chú thích Bút Lenovo (Stylus Ink)', group: 'Bút Lenovo', icon: 'stylus', shortcut: 'Alt+I', keywords: 'pen stylus ink but lenovo ve chu thich', act: () => toggleInkLayer() },
+      { label: 'Cài đặt Bút Lenovo & Cử chỉ chạm (Lasso, Tẩy, 2/3 ngón)', group: 'Bút Lenovo', icon: 'settingsGear', keywords: 'stylus settings cai dat but lenovo lasso eraser', act: () => Ink().openStylusSettingsModal && Ink().openStylusSettingsModal(() => render()) },
       { label: 'Mở liên kết (Google Docs / Slides / Drive / PDF)', group: 'Tệp', icon: 'cloudLink', keywords: 'url link google docs drive mo lien ket', act: () => window.OfficeFileDispatcher.openUrlModal() },
       { label: 'Đồng bộ nhanh danh sách tệp trong thư mục', group: 'Tệp', icon: 'sync', keywords: 'sync dong bo refresh', act: () => quickSyncWorkspace() },
       { label: 'Tạo Gehihi Docs mới (khổ A4 chuẩn PC)', group: 'Tệp', icon: 'wordBadge', shortcut: 'Ctrl+N', keywords: 'new word docs tao moi', act: () => createFromTemplate('w-blank', null) },
@@ -893,7 +894,7 @@
   function openShortcutsModal() {
     const row = (label, keys) => `<div class="kbd-row"><span>${label}</span><span class="kbd-keys">${keys.map((k) => `<span class="kbd-key">${k}</span>`).join('')}</span></div>`;
     showModal({
-      title: 'Phím tắt Bàn phím & Chuột PC (Gehihi Office PC v7.2)',
+      title: 'Phím tắt Bàn phím & Chuột PC (Gehihi Office PC v7.3)',
       wide: true,
       hideConfirm: true,
       cancelText: 'Đóng',
@@ -948,7 +949,7 @@
     const isSplit = !!(ws.splitView && ws.splitView.enabled && leftFile());
 
     bar.innerHTML = `
-      <div class="app-brand" id="tb-brand" title="Gehihi Office PC v7.2 — 13-inch Tablet Workstation">
+      <div class="app-brand" id="tb-brand" title="Gehihi Office PC v7.3 — 13-inch Tablet Workstation">
         ${window.icon('hub', 22)}<span>Gehihi Office</span>
       </div>
       <div class="qat">
@@ -1058,7 +1059,7 @@
       const cnt = ws.files.filter((f) => !f.isTrashed).length;
       const fld = ws.folders.filter((f) => !f.isTrashed).length;
       sb.innerHTML = `
-        <div class="status-left"><span>Gehihi Office PC v7.2</span><span>•</span><span>${fld} thư mục, ${cnt} tệp</span></div>
+        <div class="status-left"><span>Gehihi Office PC v7.3</span><span>•</span><span>${fld} thư mục, ${cnt} tệp</span></div>
         <div class="status-right">
           <button class="status-btn ${tabletTouchMode ? 'active' : ''}" id="sb-touch-quick" title="Bật/tắt Tablet Touch Mode (nút lớn 44px)">${window.icon('touchMode', 13)} Touch Mode</button>
           <button class="status-btn" id="sb-kbd-help" title="Bảng phím tắt PC (Ctrl+/)">${window.icon('keyboard', 13)} Phím tắt</button>
@@ -1427,7 +1428,7 @@
         <div class="bs-card" style="font-size:13px;line-height:1.9;">
           <div><strong>Ngày tạo:</strong> ${S().formatDate(file.createdAt)}</div>
           <div><strong>Sửa gần nhất:</strong> ${S().formatDate(file.updatedAt)}</div>
-          <div><strong>Phiên bản:</strong> Gehihi Office PC v7.2.0 — 13-inch Tablet Workstation (Bút Lenovo Select/Move &amp; Palm Rejection, Slides Smart Layout &amp; đường gióng xanh, Tablet Touch Mode 44px, Glassmorphism Bento &amp; Onboarding)</div>
+          <div><strong>Phiên bản:</strong> Gehihi Office PC v7.3.0 — 13-inch Tablet Workstation (Pro Stylus Studio: 4 đầu bút + Hộp bút nhanh, 16 hình khối + Hold-to-Snap, Tẩy 3 chế độ + Scribble Erase, Lasso xoay &amp; hành động nổi, Cử chỉ 2/3 ngón)</div>
         </div>`;
     } else if (backstageTab === 'export' && file) {
       const shareExt = file.type === 'word' ? '.docx' : file.type === 'ppt' ? '.pptx' : '.pdf';
@@ -2132,6 +2133,9 @@
       }
     }
     if (e.key === 'Escape') {
+      if (document.querySelector('.ink-popover.open, .ink-style-popover.open') && Ink().closeAllInkPopovers) {
+        Ink().closeAllInkPopovers(); return;
+      }
       if (ribbonOverflowEl) { closeRibbonOverflow(); return; }
       const onb = document.getElementById('gehihi-onboarding-overlay');
       if (onb) { try { localStorage.setItem(LS_ONBOARDING_KEY, '1'); } catch (_) {} onb.remove(); return; }
@@ -2175,6 +2179,9 @@
   });
 
   window.__handleAndroidBack = function () {
+    if (document.querySelector('.ink-popover.open, .ink-style-popover.open') && Ink().closeAllInkPopovers) {
+      Ink().closeAllInkPopovers(); return 'handled';
+    }
     if (ribbonOverflowEl) { closeRibbonOverflow(); return 'handled'; }
     const onb = document.getElementById('gehihi-onboarding-overlay');
     if (onb) { try { localStorage.setItem(LS_ONBOARDING_KEY, '1'); } catch (_) {} onb.remove(); return 'handled'; }

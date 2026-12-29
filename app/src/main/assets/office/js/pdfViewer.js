@@ -209,8 +209,10 @@
           <button class="rbtn-lg ${inkCfg.enabled ? 'active' : ''}" data-pdf-act="toggleInk">${window.icon('stylus', 20)}<span>${inkCfg.enabled ? 'Đang bật' : 'Bật lớp'}<br>bút cảm ứng</span></button>
           <button class="rbtn-lg ${inkCfg.tool === 'pen' ? 'active' : ''}" data-pdf-tool="pen">${window.icon('pen', 20)}<span>Bút mực</span></button>
           <button class="rbtn-lg ${inkCfg.tool === 'highlighter' ? 'active' : ''}" data-pdf-tool="highlighter">${window.icon('hilite', 20)}<span>Dạ quang</span></button>
+          <button class="rbtn-lg ${inkCfg.tool === 'shape' ? 'active' : ''}" data-pdf-tool="shape">${window.icon('shapesInk', 20)}<span>Hình khối</span></button>
           <button class="rbtn-lg ${inkCfg.tool === 'eraser' ? 'active' : ''}" data-pdf-tool="eraser">${window.icon('eraser', 20)}<span>Tẩy nét</span></button>
-          <button class="rbtn-lg ${inkCfg.tool === 'select' ? 'active' : ''}" data-pdf-tool="select">${window.icon('inkSelect', 20)}<span>Chọn /<br>Di chuyển</span></button>
+          <button class="rbtn-lg ${inkCfg.tool === 'select' ? 'active' : ''}" data-pdf-tool="select">${window.icon('lasso', 20)}<span>Lasso /<br>Di chuyển</span></button>
+          <button class="rbtn-lg" data-pdf-act="stylusSettings">${window.icon('settingsGear', 20)}<span>Cài đặt<br>Bút</span></button>
         </div><div class="ribbon-group-label">Công cụ Bút Lenovo (Palm Rejection)</div></div>
         <div class="ribbon-group"><div class="ribbon-group-cols">
           <div class="ribbon-row" style="gap:5px;">
@@ -712,6 +714,8 @@
             },
             isVisible: () => pd.inkVisible !== false,
             getZoom: () => st.zoom,
+            surfaceId: `${file.id}:p${pageNum}`,
+            onRefreshToolbar: () => A().render(),
             onSetZoom: (z, opts) => { setZoom(z, file, st.mountEl, opts); }
           });
           if (handle) {
@@ -792,7 +796,7 @@
             <div class="pdf-thumbs-list"></div>
           </aside>` : ''}
         <div class="pdf-center">
-          ${inkOn ? Ink().renderInkToolbarHtml({ visible: pd.inkVisible !== false, strokeCount: totalStrokeCount(pd), onPrefix: file.id }) : ''}
+          ${inkOn ? Ink().renderInkToolbarHtml({ visible: pd.inkVisible !== false, strokeCount: totalStrokeCount(pd), onPrefix: file.id, surfaceId: `${file.id}:p${st.currentPage}` }) : ''}
           <div class="pdf-scroller">
             <div class="pdf-loading-state"><span class="ai-spinner"></span><span>Đang kết xuất tài liệu PDF...</span></div>
           </div>
@@ -805,6 +809,7 @@
     const scroller = mountEl.querySelector('.pdf-scroller');
     if (Ink()) {
       Ink().bindInkToolbar(mountEl, {
+        surfaceId: `${file.id}:p${st.currentPage}`,
         getStrokes: () => pd.pageInk[st.currentPage] || [],
         setStrokes: (next) => {
           pd.pageInk[st.currentPage] = next;
@@ -939,6 +944,7 @@
       case 'zoomReset': setZoom(100, file, root); break;
       case 'fitWidth': fitWidth(file, root); break;
       case 'toggleInk': A().toggleInkLayer(); break;
+      case 'stylusSettings': if (Ink() && Ink().openStylusSettingsModal) Ink().openStylusSettingsModal(() => A().render()); break;
       case 'undo': undo(file, root); break;
       case 'redo': redo(file, root); break;
       case 'clearPageInk': {

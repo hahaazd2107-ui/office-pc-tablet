@@ -245,10 +245,10 @@
     const heroHtml = isHome && !q ? `
       <div class="hub-hero">
         <div class="hub-hero-brand">
-          <img src="img/gehihi-logo.png" class="hub-hero-avatar" alt="Gehihi Office PC v7.2">
+          <img src="img/gehihi-logo.png" class="hub-hero-avatar" alt="Gehihi Office PC v7.3">
           <div>
             <h2>${greetingText()}</h2>
-            <p>Gehihi Office PC v7.2 — Soạn thảo Docs, trình chiếu Slides &amp; xem PDF tối ưu cho Lenovo Pencil.</p>
+            <p>Gehihi Office PC v7.3 — Soạn thảo Docs, trình chiếu Slides &amp; xem PDF tối ưu cho Lenovo Pencil.</p>
           </div>
         </div>
         <div class="hub-hero-stats">

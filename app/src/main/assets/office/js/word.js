@@ -3240,7 +3240,7 @@
             <div class="word-outline-list"></div>
           </aside>` : ''}
         <div class="word-editor-col">
-          ${Ink().renderInkToolbarHtml({ visible: wd.inkVisible, strokeCount: wd.inkStrokes.length, onPrefix: file.id })}
+          ${Ink().renderInkToolbarHtml({ visible: wd.inkVisible, strokeCount: wd.inkStrokes.length, onPrefix: file.id, surfaceId: file.id })}
           ${st.trackChanges ? `<div class="ink-floating-bar" style="background:rgba(15,118,110,0.08);">
             <span class="ink-badge" style="background:rgba(15,118,110,0.16);color:#0F766E;">${window.icon('trackChanges', 14)} Đang theo dõi thay đổi (Track Changes)</span>
             <span style="font-size:11.5px;color:var(--text-secondary);">Chữ mới gạch xanh, chữ xóa gạch đỏ.</span>
@@ -3310,6 +3310,7 @@
     const ed = getEditorEl(mountEl);
 
     Ink().bindInkToolbar(mountEl, {
+      surfaceId: file.id,
       getStrokes: () => wd.inkStrokes || [],
       setStrokes: (next) => { wd.inkStrokes = next; file.updatedAt = Date.now(); A().scheduleSave(file); },
       isVisible: () => wd.inkVisible !== false,
@@ -3319,6 +3320,7 @@
 
     if (paperEl) {
       st.inkHandle = Ink().attachSurface({
+        surfaceId: file.id,
         hostEl: paperEl,
         scrollerEl,
         logicalW: pW,
@@ -3333,12 +3335,15 @@
             visLbl.parentElement.lastChild.textContent = ` Hiện lớp (${next.length})`;
           }
           const uBtn = mountEl.querySelector('[data-ink-undo]');
+          const rBtn = mountEl.querySelector('[data-ink-redo]');
           const cBtn = mountEl.querySelector('[data-ink-clear]');
-          if (uBtn) uBtn.disabled = !next.length;
+          if (uBtn) uBtn.disabled = !(Ink().canUndo(file.id) || next.length > 0);
+          if (rBtn) rBtn.disabled = !Ink().canRedo(file.id);
           if (cBtn) cBtn.disabled = !next.length;
         },
         isVisible: () => wd.inkVisible !== false,
         getZoom: () => st.zoom,
+        onRefreshToolbar: () => A().render(),
         onSetZoom: (z, opts) => {
           setZoom(z, file, mountEl, opts);
         }

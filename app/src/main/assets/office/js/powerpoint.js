@@ -1330,7 +1330,7 @@
           </div>
         </aside>
         <section class="ppt-center">
-          ${inkOn ? Ink().renderInkToolbarHtml({ visible: sl.inkVisible !== false, strokeCount: (sl.inkStrokes || []).length, onPrefix: file.id }) : ''}
+          ${inkOn ? Ink().renderInkToolbarHtml({ visible: sl.inkVisible !== false, strokeCount: (sl.inkStrokes || []).length, onPrefix: file.id, surfaceId: `${file.id}:s${state.slideIdx}` }) : ''}
           <div class="ppt-stage-scroller">
             <div class="ppt-slide-host">
               <div class="ppt-slide-canvas ${state.showGrid ? 'show-grid' : ''}"
@@ -1362,6 +1362,7 @@
     if (!Ink()) return;
     const st = use(file, container);
     const sl = currentSlide(file);
+    const sid = `${file.id}:s${st.slideIdx}`;
     if (!Array.isArray(sl.inkStrokes)) sl.inkStrokes = [];
     const host = container.querySelector('.ppt-slide-host');
     if (!host) return;
@@ -1371,11 +1372,14 @@
         visLbl.parentElement.lastChild.textContent = ` Hiện lớp (${next.length})`;
       }
       const uBtn = container.querySelector('[data-ink-undo]');
+      const rBtn = container.querySelector('[data-ink-redo]');
       const cBtn = container.querySelector('[data-ink-clear]');
-      if (uBtn) uBtn.disabled = !next.length;
+      if (uBtn) uBtn.disabled = !(Ink().canUndo(sid) || next.length > 0);
+      if (rBtn) rBtn.disabled = !Ink().canRedo(sid);
       if (cBtn) cBtn.disabled = !next.length;
     };
     Ink().bindInkToolbar(container, {
+      surfaceId: sid,
       getStrokes: () => sl.inkStrokes || [],
       setStrokes: (next) => { sl.inkStrokes = next; commitChange(file); syncInkBar(next); },
       isVisible: () => sl.inkVisible !== false,
@@ -1383,6 +1387,7 @@
       onRefresh: () => A().render()
     });
     st.inkHandle = Ink().attachSurface({
+      surfaceId: sid,
       hostEl: host, scrollerEl: container.querySelector('.ppt-stage-scroller'),
       logicalW: dims.w, logicalH: dims.h,
       getStrokes: () => sl.inkStrokes || [],
@@ -1393,6 +1398,7 @@
       },
       isVisible: () => sl.inkVisible !== false,
       getZoom: () => st.zoom,
+      onRefreshToolbar: () => A().render(),
       onSetZoom: (z, opts) => {
         setZoom(z, file, container, opts);
       }

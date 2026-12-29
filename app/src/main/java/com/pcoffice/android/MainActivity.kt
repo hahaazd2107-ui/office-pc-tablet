@@ -9,6 +9,8 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.util.Base64
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.ViewGroup
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -34,6 +36,8 @@ class MainActivity : Activity() {
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pageLoaded = false
     private var pendingViewUri: Uri? = null
+    private var barrelHeld = false
+    private var tailEraserActive = false
 
     val blobsDir: File by lazy {
         File(filesDir, "blobs").apply { if (!exists()) mkdirs() }
@@ -397,6 +401,48 @@ class MainActivity : Activity() {
 
         val encoded = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
         return "data:$mime;base64,$encoded"
+    }
+
+    private fun notifyStylusEvent(kind: String, state: String) {
+        if (!pageLoaded || !::webView.isInitialized) return
+        val js = "window.OfficeInk && window.OfficeInk.onNativeStylusEvent && window.OfficeInk.onNativeStylusEvent(${JSONObject.quote(kind)}, ${JSONObject.quote(state)})"
+        webView.post { webView.evaluateJavascript(js, null) }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (pageLoaded && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            when (event.keyCode) {
+                308 -> notifyStylusEvent("primary_click", "down")   // KEYCODE_STYLUS_BUTTON_PRIMARY
+                309 -> notifyStylusEvent("secondary_click", "down") // KEYCODE_STYLUS_BUTTON_SECONDARY
+                311 -> notifyStylusEvent("tail_eraser", "down")     // KEYCODE_STYLUS_BUTTON_TAIL
+            }
+        } else if (pageLoaded && event.action == KeyEvent.ACTION_UP && event.keyCode == 311) {
+            notifyStylusEvent("tail_eraser", "up")
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (pageLoaded && ev.pointerCount > 0) {
+            val action = ev.actionMasked
+            val isEnded = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
+            val toolType = ev.getToolType(0)
+
+            val nextTail = !isEnded && toolType == MotionEvent.TOOL_TYPE_ERASER
+            if (nextTail != tailEraserActive) {
+                tailEraserActive = nextTail
+                notifyStylusEvent("tail_eraser", if (nextTail) "down" else "up")
+            }
+
+            val isStylus = toolType == MotionEvent.TOOL_TYPE_STYLUS
+            val btnHeld = (ev.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) != 0
+            val nextBarrel = !isEnded && isStylus && btnHeld
+            if (nextBarrel != barrelHeld) {
+                barrelHeld = nextBarrel
+                notifyStylusEvent("barrel_hold", if (nextBarrel) "down" else "up")
+            }
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun onPause() {
